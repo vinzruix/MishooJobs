@@ -37,7 +37,20 @@ export function startJobStream(
   fetch(url, { signal: linkedSignal })
     .then(async (response) => {
       if (!response.ok || !response.body) {
-        throw new Error(`Error en el servidor: HTTP ${response.status}`);
+        let serverMessage = `Error en el servidor: HTTP ${response.status}`;
+        try {
+          const text = await response.text();
+          if (text) {
+            const parsed = JSON.parse(text) as { message?: string; detail?: string };
+            const detail = parsed.message || parsed.detail;
+            if (detail) {
+              serverMessage = `${detail} (HTTP ${response.status})`;
+            }
+          }
+        } catch {
+          // Non-JSON or empty proxy response; keep default HTTP status message
+        }
+        throw new Error(serverMessage);
       }
 
       const reader = response.body.getReader();

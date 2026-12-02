@@ -538,4 +538,195 @@ describe("LiveCVViewer Component Tests", () => {
       expect(link).toHaveAttribute("href", "https://aws.amazon.com/verification");
     });
   });
+
+  it("renders English section headings and localized skill categories across all 3 templates when language is 'en'", async () => {
+    const englishResume: GeneratedResumeRecord = {
+      ...mockResume,
+      id: "english-cv-uuid",
+      language: "en",
+      template_id: "technical_high_density",
+      content: {
+        header: {
+          full_name: "Santiago Mendoza Ruiz",
+          headline: "Junior Backend Developer",
+          email: "santiago@example.com",
+          phone: "+52 55 1234 5678",
+          location: "Mexico City, Mexico",
+          links: [{ label: "GitHub", url: "https://github.com/smendoza" }],
+          about_me: "Backend engineer focused on Python and FastAPI.",
+        },
+        skills_categorized: {
+          Backend: ["Python", "FastAPI"],
+          "Bases de Datos": ["PostgreSQL", "Redis"],
+          "Herramientas & Cloud": ["Docker", "Git"],
+        },
+        languages: [
+          { language: "Spanish", level: "Native" },
+          { language: "English", level: "B2 Upper-Intermediate" },
+        ],
+        experience: [
+          {
+            company: "FinTech MX",
+            role: "Backend Intern",
+            period: "Jan 2024 - Present",
+            highlights: ["Built 6 REST endpoints reducing latency by 25%."],
+          },
+        ],
+        projects: [
+          {
+            name: "MishooJobs Core",
+            description: "Real-time job aggregator.",
+            technologies: ["FastAPI", "React"],
+            link: "https://github.com/smendoza/mishoojobs",
+            highlights: ["Engineered concurrent scraping pipelines."],
+          },
+        ],
+        education: [
+          {
+            institution: "UNAM",
+            degree: "B.S. Computer Engineering",
+            period: "2021 - 2025",
+          },
+        ],
+        certificates: [
+          {
+            name: "AWS Certified Cloud Practitioner",
+            issuer: "Amazon Web Services",
+            date: "Mar 2024",
+          },
+        ],
+        logros_academicos: [
+          {
+            title: "1st Place HackMTY",
+            organization: "Tec de Monterrey",
+            date: "Oct 2023",
+            description: "Built student fintech prototype.",
+          },
+        ],
+      },
+    };
+    await db.resumes.put(englishResume);
+
+    const { container } = render(<LiveCVViewer resumeId={englishResume.id} onBack={() => {}} />);
+
+    // 1. TechnicalHighDensity
+    await waitFor(() => {
+      expect(screen.getByTestId("technical-high-density-template")).toBeInTheDocument();
+    });
+    expect(screen.getByText("Contact")).toBeInTheDocument();
+    expect(screen.getByText("Technical Skills")).toBeInTheDocument();
+    expect(screen.getByText("Languages")).toBeInTheDocument();
+    expect(screen.getByText("Work Experience")).toBeInTheDocument();
+    expect(screen.getByText("Featured Projects")).toBeInTheDocument();
+    expect(screen.getByText("Education")).toBeInTheDocument();
+    expect(screen.getByText("Certifications")).toBeInTheDocument();
+    expect(screen.getByText("Academic Achievements")).toBeInTheDocument();
+    expect(screen.getByText("Databases:")).toBeInTheDocument();
+    expect(screen.getByText("Tools & Cloud:")).toBeInTheDocument();
+    for (const spanish of [
+      "Contacto",
+      "Habilidades Técnicas",
+      "Idiomas",
+      "Experiencia Laboral",
+      "Proyectos Destacados",
+      "Educación",
+      "Certificaciones",
+      "Logros Académicos",
+      "Bases de Datos:",
+      "Herramientas & Cloud:",
+    ]) {
+      expect(container).not.toHaveTextContent(spanish);
+    }
+
+    // 2. ClassicATS
+    fireEvent.click(screen.getByTestId("template-classic-btn"));
+    await waitFor(() => {
+      expect(screen.getByTestId("classic-ats-template")).toBeInTheDocument();
+    });
+    expect(screen.getByText("Professional Summary")).toBeInTheDocument();
+    expect(screen.getByText("Work Experience")).toBeInTheDocument();
+    expect(screen.getByText("Technical Projects")).toBeInTheDocument();
+    expect(screen.getByText(/Technologies: FastAPI, React/)).toBeInTheDocument();
+    expect(screen.getByText("Technical Skills")).toBeInTheDocument();
+    expect(screen.getByText("Education")).toBeInTheDocument();
+    expect(screen.getByText("Certifications")).toBeInTheDocument();
+    expect(screen.getByText("Academic Achievements")).toBeInTheDocument();
+    expect(screen.getByText("Languages")).toBeInTheDocument();
+    expect(screen.getByText("Databases:")).toBeInTheDocument();
+    expect(container).not.toHaveTextContent("Resumen Profesional");
+    expect(container).not.toHaveTextContent("Proyectos Técnicos");
+    expect(container).not.toHaveTextContent("Tecnologías:");
+
+    // 3. ModernExecutive
+    fireEvent.click(screen.getByTestId("template-modern-btn"));
+    await waitFor(() => {
+      expect(screen.getByTestId("modern-executive-template")).toBeInTheDocument();
+    });
+    expect(screen.getByText("Professional Profile")).toBeInTheDocument();
+    expect(screen.getByText("Professional Experience")).toBeInTheDocument();
+    expect(screen.getByText("Projects & Technical Solutions")).toBeInTheDocument();
+    expect(screen.getByText("Technical Competencies")).toBeInTheDocument();
+    expect(screen.getByText("Education")).toBeInTheDocument();
+    expect(screen.getByText("Certifications")).toBeInTheDocument();
+    expect(screen.getByText("Academic Achievements")).toBeInTheDocument();
+    expect(screen.getByText("Languages")).toBeInTheDocument();
+    expect(screen.getByText("Tools & Cloud:")).toBeInTheDocument();
+    expect(container).not.toHaveTextContent("Perfil Profesional");
+    expect(container).not.toHaveTextContent("Trayectoria Profesional");
+    expect(container).not.toHaveTextContent("Competencias Técnicas");
+  });
+
+  it("renders Page 2 indicator and continuation labels in English when an English CV spans 2 pages", async () => {
+    const denseEnglishResume: GeneratedResumeRecord = {
+      ...mockResume,
+      id: "two-page-en-uuid",
+      language: "en",
+      template_id: "classic_ats",
+      content: {
+        ...mockResume.content,
+        experience: [
+          {
+            company: "Company A",
+            role: "Software Engineer",
+            period: "2023 - Present",
+            highlights: ["Delivered backend services."],
+          },
+          {
+            company: "Company B",
+            role: "Backend Intern",
+            period: "2022 - 2023",
+            highlights: ["Built APIs."],
+          },
+        ],
+      },
+    };
+    await db.resumes.put(denseEnglishResume);
+
+    const offsetSpy = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset?.cvHeader === "p1") return 110;
+      if (this.dataset?.cvHeader === "p2") return 75;
+      const blockId = this.dataset?.cvBlockId;
+      if (!blockId) return 0;
+      if (blockId === "exp-0") return 780;
+      if (blockId === "exp-1") return 260;
+      if (blockId.endsWith("-head")) return 24;
+      return 60;
+    });
+
+    try {
+      const { container } = render(<LiveCVViewer resumeId={denseEnglishResume.id} onBack={() => {}} />);
+
+      await waitFor(() => {
+        expect(container.querySelector("[data-cv-page='2']")).toBeInTheDocument();
+      });
+
+      const page2 = container.querySelector("[data-cv-page='2']");
+      expect(page2?.querySelector("[data-cv-header='p2']")).toHaveTextContent("Page 2");
+      expect(page2).toHaveTextContent("Work Experience (cont.)");
+      expect(page2).not.toHaveTextContent("Pág. 2");
+      expect(page2).not.toHaveTextContent("Experiencia Laboral (cont.)");
+    } finally {
+      offsetSpy.mockRestore();
+    }
+  });
 });

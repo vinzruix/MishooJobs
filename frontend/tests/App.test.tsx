@@ -8,6 +8,8 @@ import type { ApplicationRecord, ApplicationStatus } from "../src/types/applicat
 const mockSearch = vi.fn();
 let mockSummary: { total_extracted: number; unique_vacancies: number; duplicates_merged: number } | null = null;
 let mockSeedApplications: ApplicationRecord[] = [];
+let mockVacanciesOverride: JobVacancy[] | null = null;
+let mockStreamError: string | null = null;
 
 const sampleVacancies: JobVacancy[] = [
   {
@@ -50,12 +52,13 @@ vi.mock("../src/hooks/useJobStream", () => ({
   useJobStream: () => ({
     isSearching: false,
     portalStatuses: {
-      computrabajo: { portal: "computrabajo", status: "completed", count: 1 },
-      indeed: { portal: "indeed", status: "completed", count: 1 },
-      occ: { portal: "occ", status: "completed", count: 0 },
+      computrabajo: { portal: "computrabajo", status: mockStreamError ? "error" : "completed", count: mockStreamError ? 0 : 1 },
+      indeed: { portal: "indeed", status: mockStreamError ? "error" : "completed", count: mockStreamError ? 0 : 1 },
+      occ: { portal: "occ", status: mockStreamError ? "error" : "completed", count: 0 },
     },
-    vacancies: sampleVacancies,
+    vacancies: mockVacanciesOverride ?? sampleVacancies,
     summary: mockSummary,
+    error: mockStreamError,
     search: mockSearch,
   }),
 }));
@@ -492,5 +495,38 @@ describe("App Hidden Vacancies Undo Toast, In-Place Drawer & Recovery Tests", ()
     expect(viewHiddenBtn).toHaveTextContent("Ver ocultas (2)");
     fireEvent.click(viewHiddenBtn);
     expect(screen.getByTestId("hidden-vacancies-drawer")).toBeInTheDocument();
+  });
+});
+
+describe("App Stream Error Handling & Retry Tests", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSummary = null;
+    mockSeedApplications = [];
+    mockVacanciesOverride = null;
+    mockStreamError = null;
+    window.history.replaceState({}, "", "/");
+    window.localStorage.clear();
+  });
+
+  it("renders inline stream error banner with retry button instead of empty search prompt when stream fails", () => {
+    mockVacanciesOverride = [];
+    mockStreamError = "El servidor backend no está disponible en http://localhost:8000. (HTTP 503)";
+
+    render(<App />);
+
+    const alert = screen.getByTestId("search-stream-error");
+    expect(alert).toHaveAttribute("role", "alert");
+    expect(alert).toHaveTextContent("No se pudo completar la búsqueda en vivo");
+    expect(alert).toHaveTextContent("HTTP 503");
+    expect(screen.queryByText("Empieza tu búsqueda de empleo en México")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("retry-search-btn"));
+    expect(mockSearch).toHaveBeenCalledTimes(1);
+    expect(mockSearch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: "Python Junior",
+      })
+    );
   });
 });

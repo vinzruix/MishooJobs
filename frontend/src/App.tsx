@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Terminal } from "lucide-react";
+import { AlertCircle, RotateCw, Terminal } from "lucide-react";
 import { Toaster, toast } from "sonner";
 import { Drawer } from "vaul";
 import { Header } from "./components/Header";
@@ -117,6 +117,7 @@ export default function App() {
     portalStatuses,
     vacancies,
     summary,
+    error: streamError,
     search,
   } = useJobStream();
 
@@ -575,8 +576,36 @@ export default function App() {
                 {/* Portal Live Progress Badges */}
                 <PortalStatusBar statuses={portalStatuses} isSearching={isSearching} />
 
+                {/* Inline Stream Connection / Server Error Banner */}
+                {streamError && !isSearching && (
+                  <div
+                    role="alert"
+                    data-testid="search-stream-error"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3.5 text-rose-900 shadow-xs"
+                  >
+                    <div className="flex items-start gap-3">
+                      <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                      <div className="text-xs leading-relaxed">
+                        <p className="font-semibold text-rose-950">
+                          No se pudo completar la búsqueda en vivo
+                        </p>
+                        <p className="text-rose-800 mt-0.5">{streamError}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="retry-search-btn"
+                      onClick={() => handleSearch(currentQuery)}
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold transition-transform duration-150 active:scale-[0.98] shrink-0 cursor-pointer shadow-xs"
+                    >
+                      <RotateCw className="w-3.5 h-3.5" />
+                      <span>Reintentar</span>
+                    </button>
+                  </div>
+                )}
+
                 {/* Vacancy Results Feed - Master-Detail Split Grid */}
-                {vacancies.length === 0 && !isSearching ? (
+                {vacancies.length === 0 && !isSearching && !streamError ? (
                   <div className="flex-1 flex flex-col items-center justify-center p-16 text-center text-slate-500 border border-dashed border-slate-300 rounded-2xl bg-white/60">
                     <Terminal className="w-10 h-10 text-slate-400 mb-3" />
                     <p className="text-sm font-semibold text-slate-800">Empieza tu búsqueda de empleo en México</p>
@@ -584,7 +613,7 @@ export default function App() {
                       Ingresa un rol como <code className="text-slate-900 font-mono bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded">Python Junior</code> o <code className="text-slate-900 font-mono bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded">Becario Frontend</code> para consultar en tiempo real.
                     </p>
                   </div>
-                ) : (
+                ) : vacancies.length === 0 && !isSearching && streamError ? null : (
                   <div
                     data-testid="master-detail-container"
                     className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"

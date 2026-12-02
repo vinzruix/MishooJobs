@@ -150,4 +150,41 @@ describe("useJobStream hook", () => {
     expect(capturedParams).not.toBeNull();
     expect(capturedParams!.seniority).toBe("primer_empleo");
   });
+
+  it("clears isSearching, stores error, and marks pending portals as error on stream failure", () => {
+    let capturedCallbacks: sseModule.StreamCallbacks | null = null;
+
+    vi.spyOn(sseModule, "startJobStream").mockImplementation((_params, callbacks) => {
+      capturedCallbacks = callbacks;
+      return () => {};
+    });
+
+    const { result } = renderHook(() => useJobStream());
+
+    act(() => {
+      result.current.search({ query: "Python Junior" });
+    });
+
+    expect(result.current.isSearching).toBe(true);
+
+    // One portal completes before failure
+    act(() => {
+      capturedCallbacks?.onPortalStatus?.({
+        portal: "occ",
+        status: "completed",
+        count: 3,
+      });
+    });
+
+    act(() => {
+      capturedCallbacks?.onError?.(new Error("El servidor backend no está disponible (HTTP 503)"));
+    });
+
+    expect(result.current.isSearching).toBe(false);
+    expect(result.current.error).toBe("El servidor backend no está disponible (HTTP 503)");
+    expect(result.current.portalStatuses.computrabajo.status).toBe("error");
+    expect(result.current.portalStatuses.indeed.status).toBe("error");
+    // Already-completed portal preserves its completed status
+    expect(result.current.portalStatuses.occ.status).toBe("completed");
+  });
 });

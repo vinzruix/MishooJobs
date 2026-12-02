@@ -6,16 +6,11 @@ import {
 } from "../../services/cv_pagination";
 import { CVPageSheet } from "./CVPageSheet";
 import { CertificateNameLink } from "./CertificateNameLink";
-
-const SECTION_CONTINUED_LABELS: Record<string, string> = {
-  experience: "Trayectoria Profesional (cont.)",
-  projects: "Proyectos & Soluciones Técnicas (cont.)",
-  certificates: "Certificaciones (cont.)",
-  logros: "Logros Académicos (cont.)",
-};
+import { getCVLabels, localizeSkillCategory } from "../../services/cv_labels";
 
 export const ModernExecutive: React.FC<TemplateProps> = ({
   content,
+  language = "es",
   photoUrl,
   photoEnabled = true,
   onFieldChange,
@@ -23,6 +18,13 @@ export const ModernExecutive: React.FC<TemplateProps> = ({
   allowTwoPages = true,
   onPaginationChange,
 }) => {
+  const labels = getCVLabels(language);
+  const sectionContinuedLabels: Record<string, string> = {
+    experience: `${labels.professionalExperience} ${labels.continuedSuffix}`,
+    projects: `${labels.projectsSolutions} ${labels.continuedSuffix}`,
+    certificates: `${labels.certifications} ${labels.continuedSuffix}`,
+    logros: `${labels.academicAchievements} ${labels.continuedSuffix}`,
+  };
   const handleBlur = (path: string[], e: React.FocusEvent<HTMLElement>) => {
     if (!isEditable || !onFieldChange) return;
     const text = e.currentTarget.innerText.trim();
@@ -118,11 +120,12 @@ export const ModernExecutive: React.FC<TemplateProps> = ({
     () =>
       JSON.stringify({
         t: "modern",
+        language,
         content,
         photoEnabled,
         hasPhoto: Boolean(photoUrl),
       }),
-    [content, photoEnabled, photoUrl],
+    [language, content, photoEnabled, photoUrl],
   );
 
   const { rootRef, pagination } = useCVPagination({
@@ -161,7 +164,7 @@ export const ModernExecutive: React.FC<TemplateProps> = ({
             </h1>
             {variant === "p2" && (
               <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 flex-shrink-0">
-                Pág. 2
+                {labels.page2Short}
               </span>
             )}
           </div>
@@ -201,7 +204,7 @@ export const ModernExecutive: React.FC<TemplateProps> = ({
           >
             <img
               src={photoUrl}
-              alt={variant === "p1" ? "Avatar" : "Avatar página 2"}
+              alt={variant === "p1" ? labels.avatarAlt : labels.avatarPage2Alt}
               className="w-full h-full object-cover"
             />
           </div>
@@ -225,7 +228,7 @@ export const ModernExecutive: React.FC<TemplateProps> = ({
       return (
         <div key={id} data-cv-block-id={id} className="break-inside-avoid">
           <h3 className="text-xs font-bold text-zinc-900 uppercase tracking-widest border-b-2 border-zinc-900 pb-1 mb-1.5 break-after-avoid">
-            Perfil Profesional
+            {labels.professionalProfile}
           </h3>
           <p
             contentEditable={isEditable}
@@ -239,10 +242,10 @@ export const ModernExecutive: React.FC<TemplateProps> = ({
       );
     }
 
-    if (id === "exp-head") return renderSectionHeading(id, "Trayectoria Profesional");
-    if (id === "proj-head") return renderSectionHeading(id, "Proyectos & Soluciones Técnicas");
-    if (id === "cert-head") return renderSectionHeading(id, "Certificaciones");
-    if (id === "logros-head") return renderSectionHeading(id, "Logros Académicos");
+    if (id === "exp-head") return renderSectionHeading(id, labels.professionalExperience);
+    if (id === "proj-head") return renderSectionHeading(id, labels.projectsSolutions);
+    if (id === "cert-head") return renderSectionHeading(id, labels.certifications);
+    if (id === "logros-head") return renderSectionHeading(id, labels.academicAchievements);
 
     if (id.startsWith("exp-")) {
       const expIdx = Number(id.slice(4));
@@ -334,12 +337,14 @@ export const ModernExecutive: React.FC<TemplateProps> = ({
           {hasSkills && (
             <div className={hasEducation ? "col-span-7" : "col-span-12"}>
               <h3 className="text-xs font-bold text-zinc-900 uppercase tracking-widest border-b-2 border-zinc-900 pb-1 mb-1.5 break-after-avoid">
-                Competencias Técnicas
+                {labels.technicalCompetencies}
               </h3>
               <div className="flex flex-col gap-1 text-[11px] text-zinc-700">
                 {Object.entries(content.skills_categorized || {}).map(([cat, skills]) => (
                   <div key={cat}>
-                    <strong className="text-zinc-900">{cat}: </strong>
+                    <strong className="text-zinc-900">
+                      {localizeSkillCategory(cat, language)}:{" "}
+                    </strong>
                     <span>{skills.join(", ")}</span>
                   </div>
                 ))}
@@ -350,7 +355,7 @@ export const ModernExecutive: React.FC<TemplateProps> = ({
           {hasEducation && (
             <div className={hasSkills ? "col-span-5" : "col-span-12"}>
               <h3 className="text-xs font-bold text-zinc-900 uppercase tracking-widest border-b-2 border-zinc-900 pb-1 mb-1.5 break-after-avoid">
-                Educación
+                {labels.education}
               </h3>
               <div className="flex flex-col gap-1.5 text-[11px] text-zinc-700">
                 {(content.education || []).map((edu, idx) => (
@@ -421,7 +426,7 @@ export const ModernExecutive: React.FC<TemplateProps> = ({
           {hasCerts && (
             <div>
               <h3 className="text-xs font-bold text-zinc-900 uppercase tracking-widest border-b-2 border-zinc-900 pb-1 mb-1.5 break-after-avoid">
-                Certificaciones
+                {labels.certifications}
               </h3>
               <div className="flex flex-col gap-1.5 text-[11px] text-zinc-700">
                 {content.certificates.map((c, i) => (
@@ -445,7 +450,7 @@ export const ModernExecutive: React.FC<TemplateProps> = ({
           {hasLogros && (
             <div>
               <h3 className="text-xs font-bold text-zinc-900 uppercase tracking-widest border-b-2 border-zinc-900 pb-1 mb-1.5 break-after-avoid">
-                Logros Académicos
+                {labels.academicAchievements}
               </h3>
               <div className="flex flex-col gap-1.5 text-[11px] text-zinc-700">
                 {content.logros_academicos.map((logro, i) => (
@@ -467,7 +472,7 @@ export const ModernExecutive: React.FC<TemplateProps> = ({
       return (
         <div key={id} data-cv-block-id={id} className="break-inside-avoid">
           <h3 className="text-xs font-bold text-zinc-900 uppercase tracking-widest border-b-2 border-zinc-900 pb-1 mb-1.5 break-after-avoid">
-            Idiomas
+            {labels.languages}
           </h3>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-zinc-700">
             {content.languages.map((l, idx) => (
@@ -501,7 +506,7 @@ export const ModernExecutive: React.FC<TemplateProps> = ({
             {pagination.continuedSections.map((sec) =>
               renderSectionHeading(
                 `cont-${sec}`,
-                SECTION_CONTINUED_LABELS[sec] ?? sec,
+                sectionContinuedLabels[sec] ?? sec,
               ),
             )}
             {pagination.page2Ids.map((id) => renderBlock(id))}

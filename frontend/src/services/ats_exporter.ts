@@ -1,11 +1,20 @@
 import type { GeneratedCVContent } from "../types/resume";
 import { getSafeExternalUrl } from "./cv_links";
+import {
+  getCVLabels,
+  localizeSkillCategory,
+  type CVLanguage,
+} from "./cv_labels";
 
 /**
  * Formats CV content as unadorned, ATS-friendly plain text with uppercase headers,
  * unicode dashes, and pipe-delimited contact information (zero Markdown formatting).
  */
-export function exportToPlainATS(cv: GeneratedCVContent): string {
+export function exportToPlainATS(
+  cv: GeneratedCVContent,
+  language: CVLanguage = "es",
+): string {
+  const labels = getCVLabels(language);
   const parts: string[] = [];
 
   // Candidate Name & Headline
@@ -14,7 +23,7 @@ export function exportToPlainATS(cv: GeneratedCVContent): string {
   parts.push("");
 
   // Contact Info
-  parts.push("INFORMACIÓN DE CONTACTO");
+  parts.push(labels.contactInfo.toUpperCase());
   const contactLines: string[] = [];
   const primaryContact = [cv.header.email, cv.header.phone, cv.header.location]
     .filter(Boolean)
@@ -30,14 +39,14 @@ export function exportToPlainATS(cv: GeneratedCVContent): string {
 
   // About Me / Summary
   if (cv.header.about_me) {
-    parts.push("RESUMEN PROFESIONAL");
+    parts.push(labels.professionalSummary.toUpperCase());
     parts.push(cv.header.about_me);
     parts.push("");
   }
 
   // Experience
   if (cv.experience && cv.experience.length > 0) {
-    parts.push("EXPERIENCIA LABORAL");
+    parts.push(labels.workExperience.toUpperCase());
     for (const exp of cv.experience) {
       const locStr = exp.location ? ` - ${exp.location}` : "";
       parts.push(`${exp.role} | ${exp.company}${locStr} | ${exp.period}`);
@@ -50,7 +59,7 @@ export function exportToPlainATS(cv: GeneratedCVContent): string {
 
   // Projects
   if (cv.projects && cv.projects.length > 0) {
-    parts.push("PROYECTOS TÉCNICOS");
+    parts.push(labels.technicalProjects.toUpperCase());
     for (const proj of cv.projects) {
       const linkStr = proj.link ? ` (${proj.link})` : "";
       const techStr = proj.technologies?.length ? ` [${proj.technologies.join(", ")}]` : "";
@@ -67,10 +76,10 @@ export function exportToPlainATS(cv: GeneratedCVContent): string {
 
   // Skills
   if (cv.skills_categorized && Object.keys(cv.skills_categorized).length > 0) {
-    parts.push("HABILIDADES TÉCNICAS");
+    parts.push(labels.technicalSkills.toUpperCase());
     for (const [cat, skills] of Object.entries(cv.skills_categorized)) {
       if (Array.isArray(skills) && skills.length > 0) {
-        parts.push(`${cat}: ${skills.join(", ")}`);
+        parts.push(`${localizeSkillCategory(cat, language)}: ${skills.join(", ")}`);
       }
     }
     parts.push("");
@@ -78,7 +87,7 @@ export function exportToPlainATS(cv: GeneratedCVContent): string {
 
   // Education
   if (cv.education && cv.education.length > 0) {
-    parts.push("EDUCACIÓN");
+    parts.push(labels.education.toUpperCase());
     for (const edu of cv.education) {
       const detStr = edu.details ? ` (${edu.details})` : "";
       parts.push(`${edu.degree} | ${edu.institution} | ${edu.period}${detStr}`);
@@ -88,7 +97,7 @@ export function exportToPlainATS(cv: GeneratedCVContent): string {
 
   // Certificates
   if (cv.certificates && cv.certificates.length > 0) {
-    parts.push("CERTIFICACIONES");
+    parts.push(labels.certifications.toUpperCase());
     for (const cert of cv.certificates) {
       const urlStr = getSafeExternalUrl(cert.url);
       const linkSuffix = urlStr ? ` (${urlStr})` : "";
@@ -99,7 +108,7 @@ export function exportToPlainATS(cv: GeneratedCVContent): string {
 
   // Academic Achievements / Logros
   if (cv.logros_academicos && cv.logros_academicos.length > 0) {
-    parts.push("LOGROS ACADÉMICOS");
+    parts.push(labels.academicAchievements.toUpperCase());
     for (const logro of cv.logros_academicos) {
       parts.push(`${logro.title} | ${logro.organization} (${logro.date})`);
       if (logro.description) {
@@ -111,7 +120,7 @@ export function exportToPlainATS(cv: GeneratedCVContent): string {
 
   // Languages
   if (cv.languages && cv.languages.length > 0) {
-    parts.push("IDIOMAS");
+    parts.push(labels.languages.toUpperCase());
     const langStr = cv.languages.map((l) => `${l.language}: ${l.level}`).join(" | ");
     parts.push(langStr);
     parts.push("");
@@ -123,7 +132,11 @@ export function exportToPlainATS(cv: GeneratedCVContent): string {
 /**
  * Formats CV content as GitHub Flavored Markdown.
  */
-export function exportToMarkdown(cv: GeneratedCVContent): string {
+export function exportToMarkdown(
+  cv: GeneratedCVContent,
+  language: CVLanguage = "es",
+): string {
+  const labels = getCVLabels(language);
   const parts: string[] = [];
 
   // Header
@@ -134,7 +147,7 @@ export function exportToMarkdown(cv: GeneratedCVContent): string {
   const contactPieces: string[] = [];
   if (cv.header.email) contactPieces.push(`Email: ${cv.header.email}`);
   if (cv.header.phone) contactPieces.push(`Tel: ${cv.header.phone}`);
-  if (cv.header.location) contactPieces.push(`Ubicación: ${cv.header.location}`);
+  if (cv.header.location) contactPieces.push(`${labels.locationPrefix}: ${cv.header.location}`);
   if (cv.header.links && cv.header.links.length > 0) {
     for (const l of cv.header.links) {
       contactPieces.push(`[${l.label}](${l.url})`);
@@ -144,13 +157,13 @@ export function exportToMarkdown(cv: GeneratedCVContent): string {
   parts.push("");
 
   if (cv.header.about_me) {
-    parts.push("## Resumen Profesional");
+    parts.push(`## ${labels.professionalSummary}`);
     parts.push(cv.header.about_me);
     parts.push("");
   }
 
   if (cv.experience && cv.experience.length > 0) {
-    parts.push("## Experiencia Laboral");
+    parts.push(`## ${labels.workExperience}`);
     for (const exp of cv.experience) {
       const locStr = exp.location ? ` | ${exp.location}` : "";
       parts.push(`### ${exp.role} - ${exp.company}${locStr}`);
@@ -163,12 +176,12 @@ export function exportToMarkdown(cv: GeneratedCVContent): string {
   }
 
   if (cv.projects && cv.projects.length > 0) {
-    parts.push("## Proyectos Técnicos");
+    parts.push(`## ${labels.technicalProjects}`);
     for (const proj of cv.projects) {
-      const linkStr = proj.link ? ` | [Enlace](${proj.link})` : "";
+      const linkStr = proj.link ? ` | [${labels.linkLabel}](${proj.link})` : "";
       parts.push(`### ${proj.name}${linkStr}`);
       if (proj.technologies?.length) {
-        parts.push(`*Tecnologías: ${proj.technologies.join(", ")}*`);
+        parts.push(`*${labels.technologiesPrefix}: ${proj.technologies.join(", ")}*`);
       }
       if (proj.description) {
         parts.push(proj.description);
@@ -181,17 +194,17 @@ export function exportToMarkdown(cv: GeneratedCVContent): string {
   }
 
   if (cv.skills_categorized && Object.keys(cv.skills_categorized).length > 0) {
-    parts.push("## Habilidades Técnicas");
+    parts.push(`## ${labels.technicalSkills}`);
     for (const [cat, skills] of Object.entries(cv.skills_categorized)) {
       if (Array.isArray(skills) && skills.length > 0) {
-        parts.push(`- **${cat}**: ${skills.join(", ")}`);
+        parts.push(`- **${localizeSkillCategory(cat, language)}**: ${skills.join(", ")}`);
       }
     }
     parts.push("");
   }
 
   if (cv.education && cv.education.length > 0) {
-    parts.push("## Educación");
+    parts.push(`## ${labels.education}`);
     for (const edu of cv.education) {
       const det = edu.details ? ` - ${edu.details}` : "";
       parts.push(`- **${edu.degree}**, ${edu.institution} (*${edu.period}*)${det}`);
@@ -200,7 +213,7 @@ export function exportToMarkdown(cv: GeneratedCVContent): string {
   }
 
   if (cv.certificates && cv.certificates.length > 0) {
-    parts.push("## Certificaciones");
+    parts.push(`## ${labels.certifications}`);
     for (const cert of cv.certificates) {
       const urlStr = getSafeExternalUrl(cert.url);
       const certTitle = urlStr ? `[${cert.name}](${urlStr})` : cert.name;
@@ -210,7 +223,7 @@ export function exportToMarkdown(cv: GeneratedCVContent): string {
   }
 
   if (cv.logros_academicos && cv.logros_academicos.length > 0) {
-    parts.push("## Logros Académicos");
+    parts.push(`## ${labels.academicAchievements}`);
     for (const logro of cv.logros_academicos) {
       parts.push(`- **${logro.title}** - ${logro.organization} (${logro.date}): ${logro.description}`);
     }
@@ -218,7 +231,7 @@ export function exportToMarkdown(cv: GeneratedCVContent): string {
   }
 
   if (cv.languages && cv.languages.length > 0) {
-    parts.push("## Idiomas");
+    parts.push(`## ${labels.languages}`);
     for (const lang of cv.languages) {
       parts.push(`- ${lang.language}: ${lang.level}`);
     }

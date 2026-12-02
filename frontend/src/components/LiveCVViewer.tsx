@@ -137,8 +137,8 @@ export const LiveCVViewer: React.FC<LiveCVViewerProps> = ({
     setShowCopyDropdown(false);
     const text =
       format === "plain"
-        ? exportToPlainATS(hydratedContent)
-        : exportToMarkdown(hydratedContent);
+        ? exportToPlainATS(hydratedContent, resume.language)
+        : exportToMarkdown(hydratedContent, resume.language);
 
     try {
       await navigator.clipboard.writeText(text);
@@ -437,6 +437,7 @@ export const LiveCVViewer: React.FC<LiveCVViewerProps> = ({
           {(() => {
             const templateProps = {
               content: hydratedContent,
+              language: resume.language,
               photoUrl,
               photoEnabled: resume.photo_enabled,
               onFieldChange: handleFieldChange,

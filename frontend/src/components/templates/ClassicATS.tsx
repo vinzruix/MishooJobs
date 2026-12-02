@@ -6,22 +6,24 @@ import {
 } from "../../services/cv_pagination";
 import { CVPageSheet } from "./CVPageSheet";
 import { CertificateNameLink } from "./CertificateNameLink";
-
-const SECTION_CONTINUED_LABELS: Record<string, string> = {
-  experience: "Experiencia Laboral (cont.)",
-  projects: "Proyectos Técnicos (cont.)",
-  education: "Educación (cont.)",
-  certificates: "Certificaciones (cont.)",
-  logros: "Logros Académicos (cont.)",
-};
+import { getCVLabels, localizeSkillCategory } from "../../services/cv_labels";
 
 export const ClassicATS: React.FC<TemplateProps> = ({
   content,
+  language = "es",
   onFieldChange,
   isEditable = true,
   allowTwoPages = true,
   onPaginationChange,
 }) => {
+  const labels = getCVLabels(language);
+  const sectionContinuedLabels: Record<string, string> = {
+    experience: `${labels.workExperience} ${labels.continuedSuffix}`,
+    projects: `${labels.technicalProjects} ${labels.continuedSuffix}`,
+    education: `${labels.education} ${labels.continuedSuffix}`,
+    certificates: `${labels.certifications} ${labels.continuedSuffix}`,
+    logros: `${labels.academicAchievements} ${labels.continuedSuffix}`,
+  };
   const handleBlur = (path: string[], e: React.FocusEvent<HTMLElement>) => {
     if (!isEditable || !onFieldChange) return;
     const text = e.currentTarget.innerText.trim();
@@ -100,8 +102,8 @@ export const ClassicATS: React.FC<TemplateProps> = ({
   ]);
 
   const depsKey = useMemo(
-    () => JSON.stringify({ t: "classic", content }),
-    [content],
+    () => JSON.stringify({ t: "classic", language, content }),
+    [language, content],
   );
 
   const { rootRef, pagination } = useCVPagination({
@@ -121,7 +123,7 @@ export const ClassicATS: React.FC<TemplateProps> = ({
     >
       {variant === "p2" && (
         <span className="absolute right-0 top-0 text-[10px] font-sans font-semibold uppercase tracking-wider text-zinc-400">
-          Pág. 2
+          {labels.page2Short}
         </span>
       )}
       <h1
@@ -168,7 +170,7 @@ export const ClassicATS: React.FC<TemplateProps> = ({
       return (
         <div key={id} data-cv-block-id={id} className="break-inside-avoid">
           <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-950 border-b border-zinc-300 pb-0.5 mb-1 font-sans break-after-avoid">
-            Resumen Profesional
+            {labels.professionalSummary}
           </h2>
           <p
             contentEditable={isEditable}
@@ -182,11 +184,11 @@ export const ClassicATS: React.FC<TemplateProps> = ({
       );
     }
 
-    if (id === "exp-head") return renderSectionHeading(id, "Experiencia Laboral");
-    if (id === "proj-head") return renderSectionHeading(id, "Proyectos Técnicos");
-    if (id === "edu-head") return renderSectionHeading(id, "Educación");
-    if (id === "cert-head") return renderSectionHeading(id, "Certificaciones");
-    if (id === "logros-head") return renderSectionHeading(id, "Logros Académicos");
+    if (id === "exp-head") return renderSectionHeading(id, labels.workExperience);
+    if (id === "proj-head") return renderSectionHeading(id, labels.technicalProjects);
+    if (id === "edu-head") return renderSectionHeading(id, labels.education);
+    if (id === "cert-head") return renderSectionHeading(id, labels.certifications);
+    if (id === "logros-head") return renderSectionHeading(id, labels.academicAchievements);
 
     if (id.startsWith("exp-")) {
       const expIdx = Number(id.slice(4));
@@ -233,7 +235,7 @@ export const ClassicATS: React.FC<TemplateProps> = ({
           </div>
           {proj.technologies && (
             <div className="text-[10.5px] text-zinc-600 italic">
-              Tecnologías: {proj.technologies.join(", ")}
+              {labels.technologiesPrefix}: {proj.technologies.join(", ")}
             </div>
           )}
           {proj.description && (
@@ -261,12 +263,14 @@ export const ClassicATS: React.FC<TemplateProps> = ({
       return (
         <div key={id} data-cv-block-id={id} className="break-inside-avoid">
           <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-950 border-b border-zinc-300 pb-0.5 mb-1 font-sans break-after-avoid">
-            Habilidades Técnicas
+            {labels.technicalSkills}
           </h2>
           <div className="flex flex-col gap-0.5 text-[11px] text-zinc-800">
             {Object.entries(content.skills_categorized).map(([cat, skills]) => (
               <div key={cat}>
-                <span className="font-bold font-sans">{cat}: </span>
+                <span className="font-bold font-sans">
+                  {localizeSkillCategory(cat, language)}:{" "}
+                </span>
                 <span>{skills.join(", ")}</span>
               </div>
             ))}
@@ -329,7 +333,7 @@ export const ClassicATS: React.FC<TemplateProps> = ({
           {hasCerts && (
             <div>
               <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-950 border-b border-zinc-300 pb-0.5 mb-1 font-sans break-after-avoid">
-                Certificaciones
+                {labels.certifications}
               </h2>
               {content.certificates.map((c, i) => (
                 <div key={i} className="text-[11px] text-zinc-800 break-inside-avoid">
@@ -349,7 +353,7 @@ export const ClassicATS: React.FC<TemplateProps> = ({
           {hasLogros && (
             <div>
               <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-950 border-b border-zinc-300 pb-0.5 mb-1 font-sans break-after-avoid">
-                Logros Académicos
+                {labels.academicAchievements}
               </h2>
               {content.logros_academicos.map((logro, i) => (
                 <div key={i} className="text-[11px] text-zinc-800 break-inside-avoid">
@@ -366,7 +370,7 @@ export const ClassicATS: React.FC<TemplateProps> = ({
       return (
         <div key={id} data-cv-block-id={id} className="break-inside-avoid">
           <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-950 border-b border-zinc-300 pb-0.5 mb-1 font-sans break-after-avoid">
-            Idiomas
+            {labels.languages}
           </h2>
           <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-zinc-800">
             {content.languages.map((l, idx) => (
@@ -400,7 +404,7 @@ export const ClassicATS: React.FC<TemplateProps> = ({
             {pagination.continuedSections.map((sec) =>
               renderSectionHeading(
                 `cont-${sec}`,
-                SECTION_CONTINUED_LABELS[sec] ?? sec,
+                sectionContinuedLabels[sec] ?? sec,
               ),
             )}
             {pagination.page2Ids.map((id) => renderBlock(id))}

@@ -108,9 +108,11 @@ async def persist_vacancies_safe(vacancies: List[VacancyDTO]) -> None:
                 if vac_id:
                     if v.scam_report:
                         existing_scam = await session.execute(
-                            select(ScamAssessment.id).where(ScamAssessment.vacancy_fingerprint == v.fingerprint)
+                            select(ScamAssessment.id)
+                            .where(ScamAssessment.vacancy_fingerprint == v.fingerprint)
+                            .limit(1)
                         )
-                        if not existing_scam.scalar_one_or_none():
+                        if not existing_scam.scalars().first():
                             scam_stmt = insert(ScamAssessment).values(
                                 vacancy_fingerprint=v.fingerprint,
                                 risk_level=v.scam_report.risk_level.value,

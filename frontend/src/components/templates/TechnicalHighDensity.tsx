@@ -7,9 +7,15 @@ import {
 } from "../../services/cv_pagination";
 import { CVPageSheet } from "./CVPageSheet";
 import { CertificateNameLink } from "./CertificateNameLink";
+import {
+  getCVLabels,
+  localizeSkillCategory,
+  type CVLanguage,
+} from "../../services/cv_labels";
 
 export interface TemplateProps {
   content: GeneratedCVContent;
+  language?: CVLanguage;
   photoUrl?: string | null;
   photoEnabled?: boolean;
   onFieldChange?: (path: string[], value: string) => void;
@@ -18,16 +24,9 @@ export interface TemplateProps {
   onPaginationChange?: (info: CVPaginationInfo) => void;
 }
 
-const SECTION_CONTINUED_LABELS: Record<string, string> = {
-  experience: "Experiencia Laboral (cont.)",
-  projects: "Proyectos Destacados (cont.)",
-  education: "Educación (cont.)",
-  certificates: "Certificaciones (cont.)",
-  logros: "Logros Académicos (cont.)",
-};
-
 export const TechnicalHighDensity: React.FC<TemplateProps> = ({
   content,
+  language = "es",
   photoUrl,
   photoEnabled = true,
   onFieldChange,
@@ -35,6 +34,14 @@ export const TechnicalHighDensity: React.FC<TemplateProps> = ({
   allowTwoPages = true,
   onPaginationChange,
 }) => {
+  const labels = getCVLabels(language);
+  const sectionContinuedLabels: Record<string, string> = {
+    experience: `${labels.workExperience} ${labels.continuedSuffix}`,
+    projects: `${labels.featuredProjects} ${labels.continuedSuffix}`,
+    education: `${labels.education} ${labels.continuedSuffix}`,
+    certificates: `${labels.certifications} ${labels.continuedSuffix}`,
+    logros: `${labels.academicAchievements} ${labels.continuedSuffix}`,
+  };
   const handleBlur = (path: string[], e: React.FocusEvent<HTMLElement>) => {
     if (!isEditable || !onFieldChange) return;
     const text = e.currentTarget.innerText.trim();
@@ -117,11 +124,12 @@ export const TechnicalHighDensity: React.FC<TemplateProps> = ({
     () =>
       JSON.stringify({
         t: "technical",
+        language,
         content,
         photoEnabled,
         hasPhoto: Boolean(photoUrl),
       }),
-    [content, photoEnabled, photoUrl],
+    [language, content, photoEnabled, photoUrl],
   );
 
   const { rootRef, pagination } = useCVPagination({
@@ -181,7 +189,7 @@ export const TechnicalHighDensity: React.FC<TemplateProps> = ({
           <div className="flex items-center gap-3 min-w-0">
             {photoEnabled && photoUrl && (
               <div className="w-12 h-12 rounded-md overflow-hidden flex-shrink-0 border border-zinc-300">
-                <img src={photoUrl} alt="Avatar página 2" className="w-full h-full object-cover" />
+                <img src={photoUrl} alt={labels.avatarPage2Alt} className="w-full h-full object-cover" />
               </div>
             )}
             <div className="min-w-0">
@@ -199,7 +207,7 @@ export const TechnicalHighDensity: React.FC<TemplateProps> = ({
             </div>
           </div>
           <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 flex-shrink-0">
-            Pág. 2
+            {labels.page2Short}
           </span>
         </div>
       </div>
@@ -211,7 +219,7 @@ export const TechnicalHighDensity: React.FC<TemplateProps> = ({
       return (
         <div key={id} data-cv-block-id={id} className="break-inside-avoid">
           <h3 className="font-bold uppercase tracking-wider text-zinc-950 border-b border-zinc-300 pb-0.5 mb-1.5 text-[10px] break-after-avoid">
-            Contacto
+            {labels.contact}
           </h3>
           <div className="flex flex-col gap-0.5 text-zinc-700 text-[10px]">
             <span
@@ -256,12 +264,14 @@ export const TechnicalHighDensity: React.FC<TemplateProps> = ({
       return (
         <div key={id} data-cv-block-id={id} className="break-inside-avoid">
           <h3 className="font-bold uppercase tracking-wider text-zinc-950 border-b border-zinc-300 pb-0.5 mb-1.5 text-[10px] break-after-avoid">
-            Habilidades Técnicas
+            {labels.technicalSkills}
           </h3>
           <div className="flex flex-col gap-1.5 text-[10px]">
             {Object.entries(content.skills_categorized).map(([cat, skills]) => (
               <div key={cat} className="break-inside-avoid">
-                <span className="font-semibold text-zinc-900 block">{cat}:</span>
+                <span className="font-semibold text-zinc-900 block">
+                  {localizeSkillCategory(cat, language)}:
+                </span>
                 <span className="text-zinc-700">{skills.join(", ")}</span>
               </div>
             ))}
@@ -274,7 +284,7 @@ export const TechnicalHighDensity: React.FC<TemplateProps> = ({
       return (
         <div key={id} data-cv-block-id={id} className="break-inside-avoid">
           <h3 className="font-bold uppercase tracking-wider text-zinc-950 border-b border-zinc-300 pb-0.5 mb-1.5 text-[10px] break-after-avoid">
-            Idiomas
+            {labels.languages}
           </h3>
           <div className="flex flex-col gap-0.5 text-[10px] text-zinc-700">
             {content.languages.map((l, idx) => (
@@ -302,11 +312,11 @@ export const TechnicalHighDensity: React.FC<TemplateProps> = ({
   );
 
   const renderRightBlock = (id: string) => {
-    if (id === "exp-head") return renderSectionHeading(id, "Experiencia Laboral");
-    if (id === "proj-head") return renderSectionHeading(id, "Proyectos Destacados");
-    if (id === "edu-head") return renderSectionHeading(id, "Educación");
-    if (id === "cert-head") return renderSectionHeading(id, "Certificaciones");
-    if (id === "logros-head") return renderSectionHeading(id, "Logros Académicos");
+    if (id === "exp-head") return renderSectionHeading(id, labels.workExperience);
+    if (id === "proj-head") return renderSectionHeading(id, labels.featuredProjects);
+    if (id === "edu-head") return renderSectionHeading(id, labels.education);
+    if (id === "cert-head") return renderSectionHeading(id, labels.certifications);
+    if (id === "logros-head") return renderSectionHeading(id, labels.academicAchievements);
 
     if (id.startsWith("exp-")) {
       const expIdx = Number(id.slice(4));
@@ -449,7 +459,7 @@ export const TechnicalHighDensity: React.FC<TemplateProps> = ({
           {hasCerts && (
             <div>
               <h3 className="font-bold uppercase tracking-wider text-zinc-950 border-b border-zinc-300 pb-0.5 mb-1 text-[10px] break-after-avoid">
-                Certificaciones
+                {labels.certifications}
               </h3>
               <div className="flex flex-col gap-1 text-[10px] text-zinc-700">
                 {content.certificates.map((c, i) => (
@@ -472,7 +482,7 @@ export const TechnicalHighDensity: React.FC<TemplateProps> = ({
           {hasLogros && (
             <div>
               <h3 className="font-bold uppercase tracking-wider text-zinc-950 border-b border-zinc-300 pb-0.5 mb-1 text-[10px] break-after-avoid">
-                Logros Académicos
+                {labels.academicAchievements}
               </h3>
               <div className="flex flex-col gap-1 text-[10px] text-zinc-700">
                 {content.logros_academicos.map((logro, i) => (
@@ -527,7 +537,7 @@ export const TechnicalHighDensity: React.FC<TemplateProps> = ({
                 {pagination.continuedSections.map((sec) =>
                   renderSectionHeading(
                     `cont-${sec}`,
-                    SECTION_CONTINUED_LABELS[sec] ?? sec,
+                    sectionContinuedLabels[sec] ?? sec,
                   ),
                 )}
                 {pagination.rightPage2Ids.map((id) => renderRightBlock(id))}
@@ -538,7 +548,7 @@ export const TechnicalHighDensity: React.FC<TemplateProps> = ({
               {pagination.continuedSections.map((sec) =>
                 renderSectionHeading(
                   `cont-${sec}`,
-                  SECTION_CONTINUED_LABELS[sec] ?? sec,
+                  sectionContinuedLabels[sec] ?? sec,
                 ),
               )}
               {pagination.rightPage2Ids.map((id) => renderRightBlock(id))}

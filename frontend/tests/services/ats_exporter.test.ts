@@ -109,4 +109,47 @@ describe("ats_exporter", () => {
       "- **[AWS Certified Cloud Practitioner](https://aws.amazon.com/verification)** - Amazon Web Services (Mar 2024)",
     );
   });
+
+  it("formats plain ATS text and Markdown in English when language is 'en'", () => {
+    const englishCV: GeneratedCVContent = {
+      ...sampleCV,
+      skills_categorized: {
+        Backend: ["Python", "FastAPI"],
+        "Bases de Datos": ["PostgreSQL", "Redis"],
+        "Herramientas & Cloud": ["Docker"],
+      },
+    };
+
+    const plainEn = exportToPlainATS(englishCV, "en");
+    expect(plainEn).toContain("CONTACT INFORMATION");
+    expect(plainEn).toContain("PROFESSIONAL SUMMARY");
+    expect(plainEn).toContain("WORK EXPERIENCE");
+    expect(plainEn).toContain("TECHNICAL PROJECTS");
+    expect(plainEn).toContain("TECHNICAL SKILLS");
+    expect(plainEn).toContain("Databases: PostgreSQL, Redis");
+    expect(plainEn).toContain("Tools & Cloud: Docker");
+    expect(plainEn).toContain("EDUCATION");
+    expect(plainEn).toContain("CERTIFICATIONS");
+    expect(plainEn).toContain("ACADEMIC ACHIEVEMENTS");
+    expect(plainEn).toContain("LANGUAGES");
+    expect(plainEn).not.toContain("INFORMACIÓN DE CONTACTO");
+    expect(plainEn).not.toContain("EXPERIENCIA LABORAL");
+    expect(plainEn).not.toContain("Bases de Datos:");
+
+    const mdEn = exportToMarkdown(englishCV, "en");
+    expect(mdEn).toContain("Location: Ciudad de México, México");
+    expect(mdEn).toContain("## Professional Summary");
+    expect(mdEn).toContain("## Work Experience");
+    expect(mdEn).toContain("## Technical Projects");
+    expect(mdEn).toContain("| [Link](https://github.com/smendoza/mishoojobs)");
+    expect(mdEn).toContain("*Technologies: FastAPI, React*");
+    expect(mdEn).toContain("## Technical Skills");
+    expect(mdEn).toContain("- **Databases**: PostgreSQL, Redis");
+    expect(mdEn).toContain("## Education");
+    expect(mdEn).toContain("## Certifications");
+    expect(mdEn).toContain("## Academic Achievements");
+    expect(mdEn).toContain("## Languages");
+    expect(mdEn).not.toContain("## Resumen Profesional");
+    expect(mdEn).not.toContain("Tecnologías:");
+  });
 });

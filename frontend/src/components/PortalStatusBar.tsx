@@ -60,6 +60,19 @@ export function PortalStatusBar({ statuses, isSearching }: PortalStatusBarProps)
           );
         }
 
+        if (state === "error") {
+          return (
+            <div
+              key={key}
+              title={status?.message || `${label}: Error al consultar`}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-rose-200 bg-rose-50 text-rose-800 font-medium text-[11px] shadow-xs"
+            >
+              <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
+              <span>{label}: Error</span>
+            </div>
+          );
+        }
+
         return (
           <div
             key={key}

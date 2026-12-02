@@ -417,3 +417,60 @@ async def test_agy_ai_client_hydrates_certificate_urls_on_generation(sample_mast
         assert role_res["content"]["certificates"][0]["url"] == "https://aws.amazon.com/verification"
         assert "url" not in role_res["content"]["certificates"][1]
         assert role_res["content"]["certificates"][2]["url"] == "https://www.udemy.com/certificate/UC-123/"
+
+
+@pytest.mark.asyncio
+async def test_agy_ai_client_english_prompt_instructs_skill_category_localization(
+    sample_master_profile_dict: dict,
+):
+    """Test generate_tailored_cv and generate_role_cv instruct English localization of skill categories when language='en'."""
+    import json
+
+    ai_client = AgyAIClient()
+    mock_ai_payload = {
+        "ats_match_score": 88,
+        "curation_notes": "Curated in English.",
+        "content": {
+            "header": {
+                "full_name": "Santiago Mendoza Ruiz",
+                "headline": "Backend Junior",
+                "email": "santiago@ejemplo.com",
+                "phone": "+52 55 1234 5678",
+                "location": "Mexico City",
+                "links": [],
+                "about_me": "Backend developer.",
+            },
+            "skills_categorized": {"Backend": ["Python"], "Databases": ["PostgreSQL"]},
+            "languages": [{"language": "Spanish", "level": "Native"}],
+            "experience": [],
+            "projects": [],
+            "education": [],
+            "certificates": [],
+            "logros_academicos": [],
+        },
+    }
+
+    with patch.object(ai_client, "_run_cli_subprocess", new_callable=AsyncMock) as mock_run:
+        mock_run.return_value = (json.dumps({"response": mock_ai_payload}), "")
+
+        await ai_client.generate_tailored_cv(
+            master_profile=sample_master_profile_dict,
+            vacancy_title="Backend Python",
+            vacancy_company="Empresa MX",
+            job_description="FastAPI and PostgreSQL",
+            language="en",
+        )
+        tailored_prompt = mock_run.call_args_list[0].args[0]
+        assert "Idioma objetivo: Inglés (English)" in tailored_prompt
+        assert "claves de skills_categorized" in tailored_prompt
+        assert "'Databases'" in tailored_prompt
+
+        await ai_client.generate_role_cv(
+            master_profile=sample_master_profile_dict,
+            target_role_title="Backend Engineer",
+            language="en",
+        )
+        role_prompt = mock_run.call_args_list[1].args[0]
+        assert "Idioma objetivo: Inglés (English)" in role_prompt
+        assert "claves de skills_categorized" in role_prompt
+        assert "'Databases'" in role_prompt

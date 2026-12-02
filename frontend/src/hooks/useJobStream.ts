@@ -131,6 +131,19 @@ export function useJobStream() {
         onError: (err) => {
           setIsSearching(false);
           setError(err.message);
+          setPortalStatuses((prev) => {
+            const next = { ...prev };
+            for (const key of Object.keys(next) as PortalName[]) {
+              if (next[key].status === "searching") {
+                next[key] = {
+                  ...next[key],
+                  status: "error",
+                  message: err.message,
+                };
+              }
+            }
+            return next;
+          });
         },
       }
     );
