@@ -297,4 +297,16 @@ describe("VacancyDetailPane Component Tests", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/Primer Empleo Real/i)).not.toBeInTheDocument();
   });
+
+  it("renders 'Ocultar' action button and invokes onHide callback", () => {
+    const handleHide = vi.fn();
+    render(<VacancyDetailPane vacancy={mockVacancy} onHide={handleHide} />);
+
+    const hideBtn = screen.getByTestId("hide-vacancy-btn");
+    expect(hideBtn).toHaveAttribute("aria-label", "Ocultar");
+    expect(hideBtn).toHaveAttribute("title", "Ocultar de futuros resultados");
+
+    fireEvent.click(hideBtn);
+    expect(handleHide).toHaveBeenCalledWith(mockVacancy);
+  });
 });

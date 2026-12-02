@@ -8,7 +8,7 @@
 ## 1. Standardized Mexican Spanish Terminology (`FR-012`)
 
 Every user-facing occurrence of legacy `"Descartar"` / `"Descartada"` MUST be replaced:
-- **Hide Action Button / Tooltip**: `"Ocultar"` / `"Ocultar de futuros resultados"` (`VacancyCard.tsx`, `VacancyDetailPane.tsx`).
+- **Hide Action Button / Tooltip / `aria-label`**: `"Ocultar"` / `"Ocultar de futuros resultados"` (`VacancyCard.tsx` with `aria-label="Ocultar"`, `VacancyDetailPane.tsx`).
 - **Hidden Status Option**: `"Oculta"` (`<option value="ignored">Oculta</option>` in `PipelineView.tsx`, `HiddenVacanciesDrawer.tsx`).
 - **Hidden Collection / Tab / Drawer / Counter**: `"Ocultas"` / `"Ocultas (N)"`.
 - Internal `ApplicationStatus` enum value remains `"ignored"` in IndexedDB for backward compatibility.
@@ -19,7 +19,7 @@ Every user-facing occurrence of legacy `"Descartar"` / `"Descartada"` MUST be re
 
 1. **Hiding from Card or Detail Pane**:
    - Clicking `"Ocultar"` calls `onHide` / `onDiscard` -> `setApplicationStatus(vacancy, "ignored", "", currentFitScore)`.
-   - Sets `hidden_at = now` and preserves `fit_score` if known (`scoresByFingerprint[v.fingerprint] ?? v.heuristic_fit_score`).
+   - Sets `hidden_at = now` and preserves `fit_score` (`fitScore ?? vacancy.heuristic_fit_score ?? existing?.fit_score`) and `applied_at` across transitions.
    - Optimistic state update removes the vacancy from `displayedVacancies` in `< 16ms`.
    - If the hidden vacancy was currently `selectedVacancy`:
      - Desktop split pane auto-selects the next available vacancy in `displayedVacancies` (or clears to `null` if none remain).
@@ -54,8 +54,10 @@ Every user-facing occurrence of legacy `"Descartar"` / `"Descartada"` MUST be re
    - Displays a clear empty state if all hidden vacancies are restored/deleted while the drawer is open.
    - Closes on `Escape` key (integrated into `App.tsx` `isBlockingModalOpen` / `onCloseModal`).
 3. **Empty Search Feed Distinction (`App.tsx` / `VacancyList.tsx`)**:
-   - If `vacancies.length > 0 && unignoredVacancies.length === 0` (all search results were manually hidden via `"Ocultar"`), render a dedicated empty state (NOT `"Empieza tu búsqueda..."`) explaining that all matching vacancies from this search are currently hidden and offering a 1-click **"Ver ocultas (N)"** button.
-   - If `hideApplied && hiddenAppliedCount > 0` hides all remaining unignored results, keep the applied-hidden empty state with **"Mostrar vacantes postuladas (N)"** (and optionally note manual `"Ocultas"` if `hiddenManualCount > 0`).
+   - `App.tsx` gates its initial `"Empieza tu búsqueda de empleo en México"` empty state strictly on `vacancies.length === 0 && !isSearching` (NOT `unignoredVacancies.length === 0`) so `VacancyList` stays mounted when raw results exist.
+   - `VacancyList` receives `hasRawVacancies` (`vacancies.length > 0`), `hiddenManualCount`, and `onOpenHiddenDrawer`.
+   - If `hasRawVacancies && totalUnignoredCount === 0` (all search results were manually hidden via `"Ocultar"`), `VacancyList` renders a dedicated empty state explaining that all matching vacancies from this search are currently hidden and offering a 1-click **"Ver ocultas (N)"** button.
+   - If `hideApplied && hiddenCount > 0` hides all remaining unignored results, keep the applied-hidden empty state with **"Mostrar vacantes postuladas (N)"** (and surface **"Ver ocultas (N)"** as a secondary recovery link when `hiddenManualCount > 0`).
 
 ---
 

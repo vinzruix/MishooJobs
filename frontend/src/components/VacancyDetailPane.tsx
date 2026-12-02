@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   MapPin,
   Clock,
+  EyeOff,
 } from "lucide-react";
 import type { JobVacancy, SeniorityAuditResult, DetailTab } from "../types/job";
 import type { CandidateProfile, AIEvaluation } from "../types/profile";
@@ -34,6 +35,7 @@ export interface VacancyDetailPaneProps {
   onOpenTailorModal?: (vacancy: JobVacancy) => void;
   onSave?: (vacancy: JobVacancy) => void;
   onMarkApplied?: (vacancy: JobVacancy) => void;
+  onHide?: (vacancy: JobVacancy) => void;
   isSaved?: boolean;
   isApplied?: boolean;
   initialTab?: DetailTab;
@@ -51,6 +53,7 @@ export const VacancyDetailPane: React.FC<VacancyDetailPaneProps> = ({
   onOpenTailorModal,
   onSave,
   onMarkApplied,
+  onHide,
   isSaved = false,
   isApplied = false,
   initialTab = "description",
@@ -660,6 +663,20 @@ export const VacancyDetailPane: React.FC<VacancyDetailPaneProps> = ({
             >
               <CheckCircle2 className={`w-4 h-4 ${isApplied ? "text-emerald-600" : ""}`} />
               <span className="hidden sm:inline">{isApplied ? "Postulado" : "Ya postulé"}</span>
+            </button>
+          )}
+
+          {onHide && (
+            <button
+              type="button"
+              data-testid="hide-vacancy-btn"
+              aria-label="Ocultar"
+              onClick={() => onHide(vacancy)}
+              title="Ocultar de futuros resultados"
+              className="p-2.5 rounded-xl border bg-white border-slate-200/80 hover:bg-slate-100 text-slate-600 hover:text-slate-900 text-xs font-medium flex items-center gap-1.5 transition-all active:scale-[0.98]"
+            >
+              <EyeOff className="w-4 h-4" />
+              <span className="hidden sm:inline">Ocultar</span>
             </button>
           )}
 

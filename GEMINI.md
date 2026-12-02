@@ -232,5 +232,8 @@ When implementing tasks or modifying this codebase:
 - [cv-customized-button] Surface persistent 'Adaptar CV' button in sticky action bar and in-flow description callout card across all vacancy detail views.
 - [009] Frame cleaned transparent MishooJobs cat mascot (`mishoojobs-logo.png`) inside a light rounded-square header badge (`brand-home-btn` returning to `"search"`) and light-backed `/favicon.svg` + `/favicon.png` favicons for contrast across light and dark browser tabs.
 - [009] Standardize user-facing `"Primer Empleo Real"` labels and AI prompts to `"Primer Empleo"` with non-mutating case-insensitive output/display normalization (`normalize_primer_empleo_text`, `normalizeSeniorityDisplayText`) while preserving internal `"primer_empleo"` keys.
+- [010] Provide an offline 9-section canonical `"Plantilla de estructura"` visual guide (`ProfileTemplateModal` at `z-[60]` with capture-phase `Escape` isolation) and annotated YAML blueprint (`ANNOTATED_MASTER_PROFILE_TEMPLATE_YAML`) with 1-click clipboard copy, `.yaml` download, and overwrite-guarded `"Cargar plantilla"` insertion inside `MasterProfileEditor`.
+- [010] Integrate `sonner` root `<Toaster position="bottom-right" richColors />` for instant `"Vacante ocultada"` 1-click `"Deshacer"` undo toasts and clipboard confirmations per `ask-sonner`.
+- [010] Standardize `"Ocultar"` / `"Oculta"` / `"Ocultas"` Mexican Spanish terminology while keeping `"ignored"` in Dexie `db.applications` with optional unindexed `hidden_at` and preserved `fit_score`; surface in-place `HiddenVacanciesDrawer` via `FilterToolbar` (`"Ocultas (N)"` when `N >= 1`), dedicated `"Ocultas (M)"` tab in `PipelineView` excluded from active `Postulaciones (N)` counts, and all-hidden recovery empty state in `VacancyList`.
 
 

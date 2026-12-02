@@ -49,10 +49,12 @@ export const FilterToolbar: React.FC<FilterToolbarProps> = ({
   timeframeCounts,
   hideApplied,
   hiddenAppliedCount,
+  hiddenManualCount = 0,
   totalResultsCount: _totalResultsCount,
   duplicatesMergedCount: _duplicatesMergedCount,
   onFilterChange,
   onToggleHideApplied,
+  onOpenHiddenDrawer,
   onResetFilters,
 }) => {
   const [openPopover, setOpenPopover] = useState<"date" | "modality" | "location" | null>(null);
@@ -396,6 +398,20 @@ export const FilterToolbar: React.FC<FilterToolbarProps> = ({
               : "Ocultar postuladas"}
           </span>
         </button>
+
+        {/* Manually Hidden Vacancies Quick-Access Pill */}
+        {hiddenManualCount >= 1 && (
+          <button
+            type="button"
+            data-testid="open-hidden-vacancies-btn"
+            onClick={onOpenHiddenDrawer}
+            title="Ver y restaurar vacantes ocultas manualmente"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/90 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 text-xs font-medium transition-all active:scale-[0.98] shrink-0 whitespace-nowrap"
+          >
+            <EyeOff className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <span>Ocultas ({hiddenManualCount})</span>
+          </button>
+        )}
 
         {/* Reset Button (Conditional) */}
         {isNonDefault && (

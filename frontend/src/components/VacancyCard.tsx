@@ -295,8 +295,9 @@ export function VacancyCard({
           {onDiscard && (
             <button
               onClick={() => onDiscard(vacancy)}
+              aria-label="Ocultar"
               className="p-1.5 rounded-lg border border-slate-200 hover:border-slate-300 text-slate-400 hover:text-slate-600 transition-colors"
-              title="Descartar de futuros resultados"
+              title="Ocultar de futuros resultados"
             >
               <EyeOff className="w-3.5 h-3.5" />
             </button>

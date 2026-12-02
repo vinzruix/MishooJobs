@@ -251,4 +251,35 @@ describe("FilterToolbar Component Tests", () => {
     expect(scrollContainer?.className).toContain("flex-nowrap");
     expect(scrollContainer?.className).not.toContain("lg:overflow-visible");
   });
+
+  it("renders 'Ocultas (N)' button only when hiddenManualCount >= 1 and triggers onOpenHiddenDrawer", () => {
+    const onOpenHiddenDrawer = vi.fn();
+    const { rerender } = renderToolbar({
+      hiddenManualCount: 0,
+      onOpenHiddenDrawer,
+    });
+
+    expect(screen.queryByTestId("open-hidden-vacancies-btn")).not.toBeInTheDocument();
+
+    rerender(
+      <FilterToolbar
+        filters={defaultFilters}
+        seniorityCounts={defaultSeniorityCounts}
+        timeframeCounts={defaultTimeframeCounts}
+        hideApplied={false}
+        hiddenAppliedCount={0}
+        hiddenManualCount={3}
+        totalResultsCount={42}
+        onFilterChange={vi.fn()}
+        onToggleHideApplied={vi.fn()}
+        onOpenHiddenDrawer={onOpenHiddenDrawer}
+        onResetFilters={vi.fn()}
+      />
+    );
+
+    const hiddenBtn = screen.getByTestId("open-hidden-vacancies-btn");
+    expect(hiddenBtn).toHaveTextContent("Ocultas (3)");
+    fireEvent.click(hiddenBtn);
+    expect(onOpenHiddenDrawer).toHaveBeenCalledTimes(1);
+  });
 });

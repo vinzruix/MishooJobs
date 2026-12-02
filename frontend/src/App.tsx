@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Terminal } from "lucide-react";
+import { Toaster, toast } from "sonner";
 import { Drawer } from "vaul";
 import { Header } from "./components/Header";
 import { SearchBar } from "./components/SearchBar";
@@ -14,6 +15,7 @@ import { LiveCVViewer } from "./components/LiveCVViewer";
 import { ResumeLibraryView } from "./components/ResumeLibraryView";
 import { VacancyTailorModal } from "./components/VacancyTailorModal";
 import { RoleArchetypeModal } from "./components/RoleArchetypeModal";
+import { HiddenVacanciesDrawer } from "./components/HiddenVacanciesDrawer";
 import { useMasterProfile } from "./hooks/useMasterProfile";
 import { useResumes } from "./hooks/useResumes";
 import { useJobStream } from "./hooks/useJobStream";
@@ -30,6 +32,7 @@ import {
 import { calculateHeuristicScore } from "./services/heuristic_scorer";
 import type { JobVacancy, SeniorityCounts, SeniorityFilter, SortOrder, TimeframeId, DetailTab, FilterState } from "./types/job";
 import type { AIEvaluation } from "./types/profile";
+import type { ApplicationRecord, ApplicationStatus } from "./types/application";
 
 const VALID_SENIORITIES: Set<SeniorityFilter> = new Set([
   "all",
@@ -55,6 +58,7 @@ export default function App() {
   const [isRoleModalOpen, setIsRoleModalOpen] = useState<boolean>(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isMasterProfileOpen, setIsMasterProfileOpen] = useState(false);
+  const [isHiddenDrawerOpen, setIsHiddenDrawerOpen] = useState(false);
   const [detailTab, setDetailTab] = useState<DetailTab>("description");
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() => {
@@ -132,6 +136,8 @@ export default function App() {
     applications,
     statusMap,
     ignoredSet,
+    hiddenApplications = [],
+    hiddenManualCount = 0,
     appliedFingerprintSet = new Set<string>(),
     setApplicationStatus,
     removeApplication,
@@ -367,6 +373,7 @@ export default function App() {
 
   const isBlockingModalOpen =
     isMobileDrawerOpen ||
+    isHiddenDrawerOpen ||
     isProfileModalOpen ||
     isMasterProfileOpen ||
     tailoringVacancy !== null ||
@@ -385,6 +392,10 @@ export default function App() {
       }
     },
     onCloseModal: () => {
+      if (isHiddenDrawerOpen) {
+        setIsHiddenDrawerOpen(false);
+        return;
+      }
       if (isMobileDrawerOpen) {
         setIsMobileDrawerOpen(false);
         return;
@@ -454,6 +465,64 @@ export default function App() {
     }));
   };
 
+  const handleHideVacancy = (vacancy: JobVacancy, fromMobileSheet: boolean = false) => {
+    const fitScore =
+      scoresByFingerprint[vacancy.fingerprint] ?? vacancy.heuristic_fit_score ?? undefined;
+    setApplicationStatus(vacancy, "ignored", "", fitScore);
+
+    if (selectedVacancy?.fingerprint === vacancy.fingerprint) {
+      const idx = displayedVacancies.findIndex((v) => v.fingerprint === vacancy.fingerprint);
+      const remaining = displayedVacancies.filter((v) => v.fingerprint !== vacancy.fingerprint);
+      const nextVacancy =
+        remaining.length > 0 ? remaining[idx] ?? remaining[idx - 1] ?? remaining[0] : null;
+      setSelectedVacancy(nextVacancy);
+      if (fromMobileSheet || !nextVacancy) {
+        setIsMobileDrawerOpen(false);
+      }
+    } else if (fromMobileSheet) {
+      setIsMobileDrawerOpen(false);
+    }
+
+    toast("Vacante ocultada", {
+      description: `${vacancy.title} · ${vacancy.company_name}`,
+      action: {
+        label: "Deshacer",
+        onClick: () => {
+          removeApplication(vacancy.fingerprint);
+        },
+      },
+    });
+  };
+
+  const handleRestoreHiddenVacancy = (fingerprint: string) => {
+    removeApplication(fingerprint);
+    toast.success("Vacante restaurada");
+  };
+
+  const handleUpdateRecordStatus = (rec: ApplicationRecord, newStatus: ApplicationStatus) => {
+    const stubVacancy: JobVacancy = {
+      fingerprint: rec.vacancy_fingerprint,
+      title: rec.title,
+      company_name: rec.company_name,
+      location_state: "MEXICO",
+      modality: "presencial",
+      seniority_level: "junior",
+      years_required_min: 0,
+      is_real_first_job: false,
+      audit_status: "preliminary",
+      reasoning: "",
+      has_discrepancy: false,
+      currency: "MXN",
+      description: "",
+      skills: [],
+      heuristic_fit_score: rec.fit_score,
+      external_links: rec.direct_url
+        ? [{ portal_name: "computrabajo", direct_url: rec.direct_url, is_active: true }]
+        : [],
+    };
+    setApplicationStatus(stubVacancy, newStatus, rec.notes, rec.fit_score);
+  };
+
   return (
     <div className="min-h-screen max-w-full overflow-x-clip bg-[#F8F9FA] text-slate-800 font-sans flex flex-col selection:bg-slate-200 selection:text-slate-900 print:min-h-0 print:block print:bg-white">
       {/* Header */}
@@ -494,10 +563,12 @@ export default function App() {
                   timeframeCounts={timeframeCounts}
                   hideApplied={hideApplied}
                   hiddenAppliedCount={hiddenAppliedCount}
+                  hiddenManualCount={hiddenManualCount}
                   totalResultsCount={displayedVacancies.length}
                   duplicatesMergedCount={summary?.duplicates_merged}
                   onFilterChange={handleFilterChange}
                   onToggleHideApplied={handleToggleHideApplied}
+                  onOpenHiddenDrawer={() => setIsHiddenDrawerOpen(true)}
                   onResetFilters={handleFilterReset}
                 />
 
@@ -505,7 +576,7 @@ export default function App() {
                 <PortalStatusBar statuses={portalStatuses} isSearching={isSearching} />
 
                 {/* Vacancy Results Feed - Master-Detail Split Grid */}
-                {displayedVacancies.length === 0 && !isSearching && unignoredVacancies.length === 0 ? (
+                {vacancies.length === 0 && !isSearching ? (
                   <div className="flex-1 flex flex-col items-center justify-center p-16 text-center text-slate-500 border border-dashed border-slate-300 rounded-2xl bg-white/60">
                     <Terminal className="w-10 h-10 text-slate-400 mb-3" />
                     <p className="text-sm font-semibold text-slate-800">Empieza tu búsqueda de empleo en México</p>
@@ -535,8 +606,11 @@ export default function App() {
                         hideApplied={hideApplied}
                         hiddenCount={hiddenAppliedCount}
                         totalUnignoredCount={matchingUnignoredVacancies.length}
+                        hasRawVacancies={vacancies.length > 0}
+                        hiddenManualCount={hiddenManualCount}
                         duplicatesMergedCount={summary?.duplicates_merged}
                         onToggleHideApplied={handleToggleHideApplied}
+                        onOpenHiddenDrawer={() => setIsHiddenDrawerOpen(true)}
                         onInspect={(v) => {
                           setSelectedVacancy(v);
                           if (isMobileViewport) {
@@ -545,7 +619,7 @@ export default function App() {
                         }}
                         onSave={(v) => setApplicationStatus(v, "saved")}
                         onMarkApplied={(v) => setApplicationStatus(v, "applied")}
-                        onDiscard={(v) => setApplicationStatus(v, "ignored")}
+                        onDiscard={(v) => handleHideVacancy(v)}
                         onSortChange={(order) => {
                           setSortOrder(order);
                           setIsSortUserOverridden(true);
@@ -574,6 +648,7 @@ export default function App() {
                         onOpenTailorModal={(v) => setTailoringVacancy(v)}
                         onSave={(v) => setApplicationStatus(v, "saved")}
                         onMarkApplied={(v) => setApplicationStatus(v, "applied")}
+                        onHide={(v) => handleHideVacancy(v)}
                         isSaved={selectedVacancy ? statusMap[selectedVacancy.fingerprint] === "saved" : false}
                         isApplied={selectedVacancy ? statusMap[selectedVacancy.fingerprint] === "applied" : false}
                         initialTab={detailTab}
@@ -588,28 +663,7 @@ export default function App() {
             {activeTab === "pipeline" && (
               <PipelineView
                 applications={applications}
-                onUpdateStatus={(rec, newStatus) => {
-                  const stubVacancy: JobVacancy = {
-                    fingerprint: rec.vacancy_fingerprint,
-                    title: rec.title,
-                    company_name: rec.company_name,
-                    location_state: "MEXICO",
-                    modality: "presencial",
-                    seniority_level: "junior",
-                    years_required_min: 0,
-                    is_real_first_job: false,
-                    audit_status: "preliminary",
-                    reasoning: "",
-                    has_discrepancy: false,
-                    currency: "MXN",
-                    description: "",
-                    skills: [],
-                    external_links: rec.direct_url
-                      ? [{ portal_name: "computrabajo", direct_url: rec.direct_url, is_active: true }]
-                      : [],
-                  };
-                  setApplicationStatus(stubVacancy, newStatus, rec.notes);
-                }}
+                onUpdateStatus={handleUpdateRecordStatus}
                 onRemove={removeApplication}
               />
             )}
@@ -681,6 +735,7 @@ export default function App() {
                 }}
                 onSave={(v) => setApplicationStatus(v, "saved")}
                 onMarkApplied={(v) => setApplicationStatus(v, "applied")}
+                onHide={(v) => handleHideVacancy(v, true)}
                 isSaved={selectedVacancy ? statusMap[selectedVacancy.fingerprint] === "saved" : false}
                 isApplied={selectedVacancy ? statusMap[selectedVacancy.fingerprint] === "applied" : false}
                 initialTab={detailTab}
@@ -718,10 +773,22 @@ export default function App() {
         onOpenMasterProfile={() => setIsMasterProfileOpen(true)}
       />
 
+      {/* Hidden Vacancies In-Place Drawer */}
+      <HiddenVacanciesDrawer
+        isOpen={isHiddenDrawerOpen}
+        hiddenApplications={hiddenApplications}
+        onClose={() => setIsHiddenDrawerOpen(false)}
+        onRestore={handleRestoreHiddenVacancy}
+        onUpdateStatus={handleUpdateRecordStatus}
+        onRemove={removeApplication}
+      />
+
       {/* Footer */}
       <footer className="no-print print:hidden border-t border-slate-200/80 py-4 px-4 text-center text-xs text-slate-400">
         MishooJobs © 2026
       </footer>
+
+      <Toaster position="bottom-right" richColors />
     </div>
   );
 }

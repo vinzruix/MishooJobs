@@ -1,10 +1,13 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { useState, useMemo, useCallback } from "react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import App from "../src/App";
 import type { JobVacancy } from "../src/types/job";
+import type { ApplicationRecord, ApplicationStatus } from "../src/types/application";
 
 const mockSearch = vi.fn();
 let mockSummary: { total_extracted: number; unique_vacancies: number; duplicates_merged: number } | null = null;
+let mockSeedApplications: ApplicationRecord[] = [];
 
 const sampleVacancies: JobVacancy[] = [
   {
@@ -69,20 +72,92 @@ vi.mock("../src/hooks/useProfiles", () => ({
 }));
 
 vi.mock("../src/hooks/useApplications", () => ({
-  useApplications: () => ({
-    applications: [],
-    statusMap: {},
-    ignoredSet: new Set(),
-    appliedFingerprintSet: new Set(),
-    setApplicationStatus: vi.fn(),
-    removeApplication: vi.fn(),
-  }),
+  useApplications: () => {
+    const [applications, setApplications] = useState<ApplicationRecord[]>(() => mockSeedApplications);
+
+    const statusMap = useMemo(() => {
+      const map: Record<string, ApplicationStatus> = {};
+      for (const app of applications) {
+        map[app.vacancy_fingerprint] = app.status;
+      }
+      return map;
+    }, [applications]);
+
+    const ignoredSet = useMemo(() => {
+      const set = new Set<string>();
+      for (const app of applications) {
+        if (app.status === "ignored") set.add(app.vacancy_fingerprint);
+      }
+      return set;
+    }, [applications]);
+
+    const hiddenApplications = useMemo(
+      () => applications.filter((a) => a.status === "ignored"),
+      [applications]
+    );
+
+    const appliedFingerprintSet = useMemo(() => {
+      const set = new Set<string>();
+      for (const app of applications) {
+        if (["applied", "interviewing", "rejected", "offer"].includes(app.status)) {
+          set.add(app.vacancy_fingerprint);
+        }
+      }
+      return set;
+    }, [applications]);
+
+    const setApplicationStatus = useCallback(
+      async (vacancy: JobVacancy, status: ApplicationStatus, notes = "", fitScore?: number) => {
+        const now = new Date().toISOString();
+        setApplications((prev) => {
+          const idx = prev.findIndex((a) => a.vacancy_fingerprint === vacancy.fingerprint);
+          const existing = idx >= 0 ? prev[idx] : undefined;
+          const nextRec: ApplicationRecord = {
+            vacancy_fingerprint: vacancy.fingerprint,
+            title: vacancy.title,
+            company_name: vacancy.company_name,
+            status,
+            direct_url: vacancy.external_links[0]?.direct_url || existing?.direct_url || "",
+            fit_score: fitScore ?? vacancy.heuristic_fit_score ?? existing?.fit_score,
+            notes,
+            applied_at: status === "applied" ? now : existing?.applied_at ?? null,
+            hidden_at: status === "ignored" ? now : null,
+            updated_at: now,
+          };
+          if (idx >= 0) {
+            const copy = [...prev];
+            copy[idx] = nextRec;
+            return copy;
+          }
+          return [...prev, nextRec];
+        });
+      },
+      []
+    );
+
+    const removeApplication = useCallback(async (fingerprint: string) => {
+      setApplications((prev) => prev.filter((a) => a.vacancy_fingerprint !== fingerprint));
+    }, []);
+
+    return {
+      applications,
+      statusMap,
+      ignoredSet,
+      hiddenApplications,
+      hiddenManualCount: hiddenApplications.length,
+      activeApplicationsCount: applications.filter((a) => a.status !== "ignored").length,
+      appliedFingerprintSet,
+      setApplicationStatus,
+      removeApplication,
+    };
+  },
 }));
 
 describe("App Seniority Filtering Integration Tests", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockSummary = null;
+    mockSeedApplications = [];
     window.history.replaceState({}, "", "/");
   });
 
@@ -332,5 +407,90 @@ describe("App Master-Detail Split Layout & Navigation Tests", () => {
     // Click brand home button -> returns to Vacantes
     fireEvent.click(screen.getByTestId("brand-home-btn"));
     expect(screen.getByTestId("desktop-detail-pane")).toBeInTheDocument();
+  });
+});
+
+describe("App Hidden Vacancies Undo Toast, In-Place Drawer & Recovery Tests", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSummary = null;
+    mockSeedApplications = [];
+    window.history.replaceState({}, "", "/");
+    window.localStorage.clear();
+  });
+
+  it("hides selected vacancy via 'Ocultar', advances split-pane selection, shows 'Ocultas (1)' + Sonner 'Deshacer' toast, and restores on Undo", async () => {
+    render(<App />);
+
+    const desktopPane = screen.getByTestId("desktop-detail-pane");
+    expect(desktopPane).toHaveTextContent("Desarrollador Java Junior");
+    expect(screen.queryByTestId("open-hidden-vacancies-btn")).not.toBeInTheDocument();
+
+    // Hide currently selected vacancy from detail pane
+    fireEvent.click(screen.getByTestId("hide-vacancy-btn"));
+
+    // Advances to second vacancy without leaving stale hidden vacancy open
+    await waitFor(() => {
+      expect(desktopPane).toHaveTextContent("Becario de Software");
+      expect(desktopPane).not.toHaveTextContent("Desarrollador Java Junior");
+    });
+
+    // Quick-access button "Ocultas (1)" appears in FilterToolbar
+    expect(screen.getByTestId("open-hidden-vacancies-btn")).toHaveTextContent("Ocultas (1)");
+
+    // Sonner toast with "Deshacer" appears
+    const undoBtn = await screen.findByRole("button", { name: "Deshacer" });
+    fireEvent.click(undoBtn);
+
+    // Vacancy returns immediately without calling search()
+    await waitFor(() => {
+      expect(screen.getAllByText("Desarrollador Java Junior").length).toBeGreaterThanOrEqual(1);
+      expect(screen.queryByTestId("open-hidden-vacancies-btn")).not.toBeInTheDocument();
+    });
+    expect(mockSearch).not.toHaveBeenCalled();
+  });
+
+  it("opens HiddenVacanciesDrawer in place over active search and restores vacancy without resetting search", async () => {
+    render(<App />);
+
+    // Hide the first vacancy card
+    const hideButtons = screen.getAllByRole("button", { name: "Ocultar" });
+    fireEvent.click(hideButtons[0]);
+
+    const openHiddenBtn = await screen.findByTestId("open-hidden-vacancies-btn");
+    fireEvent.click(openHiddenBtn);
+
+    expect(screen.getByTestId("hidden-vacancies-drawer")).toBeInTheDocument();
+    expect(screen.getByTestId("hidden-drawer-item-vac-1")).toBeInTheDocument();
+
+    // Restore from drawer
+    fireEvent.click(screen.getByTestId("restore-hidden-btn-vac-1"));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("hidden-drawer-item-vac-1")).not.toBeInTheDocument();
+      expect(screen.getAllByText("Desarrollador Java Junior").length).toBeGreaterThanOrEqual(1);
+    });
+    expect(mockSearch).not.toHaveBeenCalled();
+  });
+
+  it("surfaces all-hidden empty state with 'Ver ocultas (N)' instead of initial search prompt when all results are manually hidden", async () => {
+    render(<App />);
+
+    // Hide both vacancies
+    fireEvent.click(screen.getByTestId("hide-vacancy-btn"));
+    await waitFor(() => {
+      expect(screen.getByTestId("desktop-detail-pane")).toHaveTextContent("Becario de Software");
+    });
+    fireEvent.click(screen.getByTestId("hide-vacancy-btn"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("all-hidden-empty-state")).toBeInTheDocument();
+      expect(screen.queryByText("Empieza tu búsqueda de empleo en México")).not.toBeInTheDocument();
+    });
+
+    const viewHiddenBtn = screen.getByTestId("empty-state-open-hidden-btn");
+    expect(viewHiddenBtn).toHaveTextContent("Ver ocultas (2)");
+    fireEvent.click(viewHiddenBtn);
+    expect(screen.getByTestId("hidden-vacancies-drawer")).toBeInTheDocument();
   });
 });

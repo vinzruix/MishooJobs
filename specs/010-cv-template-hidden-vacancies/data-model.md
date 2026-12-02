@@ -26,7 +26,7 @@ Describes one of the 9 canonical root sections of `MasterProfileData`.
 |-------|------|----------|-------------|
 | `id` | `keyof MasterProfileData` | Yes | Exact YAML root key (`personal_info`, `about_me`, `tech`, `languages`, `experience`, `projects`, `education`, `certificates`, `logros_academicos`). |
 | `title` | `string` | Yes | Spanish section heading (e.g., `"Información Personal"`, `"Experiencia Laboral y Prácticas"`). |
-| `required` | `boolean` | Yes | Whether the root key is required by `parseAndValidateYAML` / AI CV generation. |
+| `required` | `boolean` | Yes | Whether the section/entries are required (`Obligatoria`) vs. optional content (`Opcional`, e.g., `certificates: []`, `logros_academicos: []`). Note: `parseAndValidateYAML` still requires all 9 root YAML keys to exist (empty lists `[]` are valid). |
 | `summary` | `string` | Yes | Spanish explanation of how AI CV generation uses this section. |
 | `tip` | `string \| undefined` | No | Optional best-practice callout (e.g., STAR action-result formula for `highlights`, or completeness rule requiring >= 1 `experience` or `projects`). |
 | `fields` | `ProfileTemplateFieldSpec[]` | Yes | Ordered field specifications documented under this section. |
@@ -65,7 +65,7 @@ Stored locally in Dexie table `applications` (`vacancy_fingerprint, status, upda
 | `direct_url` | `string` | Yes | Primary external job link (empty string if unavailable). |
 | `fit_score` | `number \| undefined` | No | Cached heuristic/AI match percentage (`0–100`) if available when hidden/saved. |
 | `notes` | `string \| undefined` | No | Optional user notes. |
-| `applied_at` | `string \| null \| undefined` | No | ISO 8601 timestamp when marked `"applied"`. |
+| `applied_at` | `string \| null \| undefined` | No | ISO 8601 timestamp when marked `"applied"`. Preserved across subsequent active stage transitions (e.g., `"applied"` -> `"interviewing"`). |
 | `hidden_at` | `string \| null \| undefined` | No | ISO 8601 timestamp when marked `"ignored"` (`"Oculta"`). Falls back to `updated_at` for legacy records created prior to `010`. |
 | `updated_at` | `string` | Yes | ISO 8601 timestamp of last status/record update. |
 

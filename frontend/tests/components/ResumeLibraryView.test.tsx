@@ -87,11 +87,18 @@ describe("ResumeLibraryView Component Tests", () => {
     fireEvent.click(editMasterProfileBtn);
     expect(onOpenMasterProfile).toHaveBeenCalledTimes(1);
 
+    // Check 1-click "Plantilla de estructura" button in empty state
+    const templateEmptyBtn = screen.getByTestId("open-profile-template-empty-btn");
+    expect(templateEmptyBtn).toBeInTheDocument();
+    fireEvent.click(templateEmptyBtn);
+    expect(screen.getByTestId("profile-template-modal")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("close-profile-template-btn"));
+
     fireEvent.click(screen.getByTestId("explore-vacancies-btn"));
     expect(onExplore).toHaveBeenCalled();
   });
 
-  it("renders header action button for editing master profile when provided", async () => {
+  it("renders header action button for editing master profile and opening template guide in 1 click", async () => {
     for (const r of mockResumes) {
       await db.resumes.put(r);
     }
@@ -108,10 +115,14 @@ describe("ResumeLibraryView Component Tests", () => {
 
     await waitFor(() => {
       expect(screen.getByTestId("edit-master-profile-header-btn")).toBeInTheDocument();
+      expect(screen.getByTestId("open-profile-template-header-btn")).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByTestId("edit-master-profile-header-btn"));
     expect(onOpenMasterProfile).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId("open-profile-template-header-btn"));
+    expect(screen.getByTestId("profile-template-modal")).toBeInTheDocument();
   });
 
   it("renders resume cards with correct badges, revisions and allows preview, duplicate, and delete", async () => {

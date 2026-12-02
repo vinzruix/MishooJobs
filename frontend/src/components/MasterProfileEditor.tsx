@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { CheckCircle2, AlertCircle, Download, Upload, Save, X, RefreshCw } from "lucide-react";
+import { CheckCircle2, AlertCircle, Download, Upload, Save, X, RefreshCw, FileCode2, FilePlus2 } from "lucide-react";
 import {
   parseAndValidateYAML,
   loadMasterProfile,
@@ -8,7 +8,9 @@ import {
   STARTER_MASTER_PROFILE_YAML,
   type ValidationResult,
 } from "../services/master_profile_service";
+import { ANNOTATED_MASTER_PROFILE_TEMPLATE_YAML } from "../services/master_profile_template";
 import { AvatarUploader } from "./AvatarUploader";
+import { ProfileTemplateModal } from "./ProfileTemplateModal";
 
 interface MasterProfileEditorProps {
   isOpen: boolean;
@@ -32,8 +34,28 @@ export const MasterProfileEditor: React.FC<MasterProfileEditorProps> = ({
   const [pendingUploadFile, setPendingUploadFile] = useState<File | null>(null);
   const [showOverwriteConfirm, setShowOverwriteConfirm] = useState<boolean>(false);
 
+  // Structure guide & template overwrite guard state
+  const [isTemplateModalOpen, setIsTemplateModalOpen] = useState<boolean>(false);
+  const [pendingTemplateYaml, setPendingTemplateYaml] = useState<string | null>(null);
+
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!pendingTemplateYaml) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        setPendingTemplateYaml(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => window.removeEventListener("keydown", handleKeyDown, true);
+  }, [pendingTemplateYaml]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -136,18 +158,45 @@ export const MasterProfileEditor: React.FC<MasterProfileEditorProps> = ({
   const lineCount = yamlContent.split("\n").length;
   const lineNumbers = Array.from({ length: Math.max(lineCount, 1) }, (_, i) => i + 1);
 
+  const applyTemplateYaml = (nextYaml: string) => {
+    setYamlContent(nextYaml);
+    setValidation(parseAndValidateYAML(nextYaml));
+    setSaveSuccess(false);
+    setPendingTemplateYaml(null);
+    setIsTemplateModalOpen(false);
+  };
+
+  const requestLoadTemplate = (nextYaml: string = ANNOTATED_MASTER_PROFILE_TEMPLATE_YAML) => {
+    if (yamlContent.trim().length > 0) {
+      setIsTemplateModalOpen(false);
+      setPendingTemplateYaml(nextYaml);
+      return;
+    }
+    applyTemplateYaml(nextYaml);
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 font-sans">
       <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-5xl h-[90vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50/80">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-4 border-b border-slate-200 bg-slate-50/80">
           <div className="flex items-center gap-3">
             <span className="text-sm font-bold text-slate-900 tracking-wider font-mono">
               PERFIL MAESTRO
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              data-testid="editor-view-template-btn"
+              onClick={() => setIsTemplateModalOpen(true)}
+              className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-colors active:scale-[0.98]"
+            >
+              <FileCode2 className="w-3.5 h-3.5 text-slate-600" />
+              <span>Plantilla de estructura</span>
+            </button>
+
             {/* Syntax Status Badge */}
             {validation.valid ? (
               <span
@@ -269,6 +318,25 @@ export const MasterProfileEditor: React.FC<MasterProfileEditorProps> = ({
 
             <div className="p-3.5 bg-white border border-slate-200/80 rounded-xl flex flex-col gap-2 shadow-xs">
               <span className="text-xs font-semibold text-slate-700 uppercase tracking-wide">
+                Plantilla Inicial
+              </span>
+              <p className="text-[11px] text-slate-500 leading-normal">
+                Inserta la estructura YAML comentada con ejemplos mexicanos lista para editar y guardar.
+              </p>
+
+              <button
+                type="button"
+                data-testid="editor-load-template-btn"
+                onClick={() => requestLoadTemplate()}
+                className="w-full text-xs bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 px-3 py-2 rounded-xl border border-slate-200 shadow-xs transition-colors flex items-center justify-center gap-2 font-medium active:scale-[0.98]"
+              >
+                <FilePlus2 className="w-3.5 h-3.5" />
+                <span>Cargar plantilla</span>
+              </button>
+            </div>
+
+            <div className="p-3.5 bg-white border border-slate-200/80 rounded-xl flex flex-col gap-2 shadow-xs">
+              <span className="text-xs font-semibold text-slate-700 uppercase tracking-wide">
                 Exportar Respaldo
               </span>
               <p className="text-[11px] text-slate-500 leading-normal">
@@ -369,6 +437,53 @@ export const MasterProfileEditor: React.FC<MasterProfileEditorProps> = ({
           </div>
         </div>
       )}
+
+      {/* Template Overwrite Confirmation Modal */}
+      {pendingTemplateYaml !== null && (
+        <div
+          data-testid="template-overwrite-confirm-modal"
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 font-sans"
+        >
+          <div className="bg-white border border-slate-200 p-6 rounded-2xl max-w-md w-full flex flex-col gap-4 shadow-2xl">
+            <div className="flex items-center gap-3 text-amber-600">
+              <AlertCircle className="w-6 h-6 flex-shrink-0" />
+              <h3 className="text-sm font-bold uppercase tracking-wider text-slate-900">
+                ¿Reemplazar contenido actual?
+              </h3>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Al cargar la plantilla inicial se reemplazará el texto actual del editor. Tus datos guardados en el navegador no cambiarán hasta que hagas clic en{" "}
+              <span className="font-semibold text-slate-900">Guardar Perfil Maestro</span>.
+            </p>
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                data-testid="cancel-load-template-btn"
+                onClick={() => setPendingTemplateYaml(null)}
+                className="text-xs text-slate-600 hover:text-slate-900 px-4 py-2 rounded-xl hover:bg-slate-100 font-medium active:scale-[0.98]"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                data-testid="confirm-load-template-btn"
+                onClick={() => applyTemplateYaml(pendingTemplateYaml)}
+                className="text-xs bg-slate-900 hover:bg-slate-800 text-white font-semibold px-4 py-2 rounded-xl transition-colors shadow-xs active:scale-[0.98]"
+              >
+                Sí, cargar plantilla
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ProfileTemplateModal
+        isOpen={isTemplateModalOpen}
+        onClose={() => setIsTemplateModalOpen(false)}
+        onApplyToEditor={(templateYaml) => requestLoadTemplate(templateYaml)}
+      />
     </div>
   );
 };

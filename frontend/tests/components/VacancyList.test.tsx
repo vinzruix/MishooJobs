@@ -243,4 +243,29 @@ describe("VacancyList Component Tests", () => {
     expect(cards[0]).not.toHaveClass("border-slate-900");
     expect(cards[1]).toHaveClass("border-slate-900", "ring-2", "ring-slate-900/10");
   });
+
+  it("renders dedicated all-hidden empty state with 'Ver ocultas (N)' button when raw vacancies exist but all are manually hidden", () => {
+    const onOpenHiddenDrawer = vi.fn();
+    render(
+      <VacancyList
+        vacancies={[]}
+        isSearching={false}
+        hasRawVacancies={true}
+        totalUnignoredCount={0}
+        hiddenManualCount={2}
+        onOpenHiddenDrawer={onOpenHiddenDrawer}
+        onInspect={vi.fn()}
+      />
+    );
+
+    expect(screen.getByTestId("all-hidden-empty-state")).toBeInTheDocument();
+    expect(
+      screen.getByText("Todas las vacantes de esta búsqueda están ocultas")
+    ).toBeInTheDocument();
+
+    const openBtn = screen.getByTestId("empty-state-open-hidden-btn");
+    expect(openBtn).toHaveTextContent("Ver ocultas (2)");
+    fireEvent.click(openBtn);
+    expect(onOpenHiddenDrawer).toHaveBeenCalledTimes(1);
+  });
 });

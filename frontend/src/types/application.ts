@@ -28,6 +28,7 @@ export interface ApplicationRecord {
   fit_score?: number;
   notes?: string;
   applied_at?: string | null;
+  hidden_at?: string | null;
   updated_at: string;
 }
 

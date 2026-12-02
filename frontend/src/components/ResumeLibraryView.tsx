@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   FileText,
   Copy,
@@ -9,8 +9,10 @@ import {
   Briefcase,
   Layers,
   User,
+  FileCode2,
 } from "lucide-react";
 import { useResumes } from "../hooks/useResumes";
+import { ProfileTemplateModal } from "./ProfileTemplateModal";
 
 interface ResumeLibraryViewProps {
   onSelectResume: (resumeId: string) => void;
@@ -26,6 +28,7 @@ export const ResumeLibraryView: React.FC<ResumeLibraryViewProps> = ({
   onOpenMasterProfile,
 }) => {
   const { resumes, isLoading, deleteResume, duplicateResume } = useResumes();
+  const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
 
   const getTemplateLabel = (templateId: string) => {
     switch (templateId) {
@@ -51,13 +54,22 @@ export const ResumeLibraryView: React.FC<ResumeLibraryViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="open-profile-template-header-btn"
+            onClick={() => setIsTemplateModalOpen(true)}
+            className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200 hover:border-slate-300 shadow-xs flex items-center gap-1.5 transition-colors active:scale-[0.98]"
+          >
+            <FileCode2 className="w-4 h-4 text-slate-600" />
+            <span>Plantilla de estructura</span>
+          </button>
           {onOpenMasterProfile && (
             <button
               type="button"
               data-testid="edit-master-profile-header-btn"
               onClick={onOpenMasterProfile}
-              className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200 hover:border-slate-300 shadow-xs flex items-center gap-1.5 transition-colors"
+              className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200 hover:border-slate-300 shadow-xs flex items-center gap-1.5 transition-colors active:scale-[0.98]"
             >
               <User className="w-4 h-4 text-slate-600" />
               <span>Editar Perfil Maestro</span>
@@ -96,12 +108,21 @@ export const ResumeLibraryView: React.FC<ResumeLibraryViewProps> = ({
             Genera un CV adaptado con 1 clic desde cualquier vacante de empleo o crea un CV base por rol para aplicar libremente.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              data-testid="open-profile-template-empty-btn"
+              onClick={() => setIsTemplateModalOpen(true)}
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-xs flex items-center gap-1.5 transition-colors active:scale-[0.98]"
+            >
+              <FileCode2 className="w-3.5 h-3.5 text-slate-600" />
+              <span>Plantilla de estructura</span>
+            </button>
             {onOpenMasterProfile && (
               <button
                 type="button"
                 data-testid="edit-master-profile-empty-btn"
                 onClick={onOpenMasterProfile}
-                className="px-4 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-xs flex items-center gap-1.5 transition-colors"
+                className="px-4 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-xs flex items-center gap-1.5 transition-colors active:scale-[0.98]"
               >
                 <User className="w-3.5 h-3.5 text-slate-600" />
                 <span>Editar Perfil Maestro</span>
@@ -110,7 +131,7 @@ export const ResumeLibraryView: React.FC<ResumeLibraryViewProps> = ({
             <button
               type="button"
               onClick={onOpenRoleModal}
-              className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-900 hover:bg-slate-800 text-white shadow-xs transition-colors"
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-900 hover:bg-slate-800 text-white shadow-xs transition-colors active:scale-[0.98]"
             >
               Crear CV por Rol
             </button>
@@ -118,7 +139,7 @@ export const ResumeLibraryView: React.FC<ResumeLibraryViewProps> = ({
               type="button"
               data-testid="explore-vacancies-btn"
               onClick={onExploreVacancies}
-              className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 transition-colors"
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 transition-colors active:scale-[0.98]"
             >
               Explorar Vacantes en Vivo
             </button>
@@ -221,6 +242,11 @@ export const ResumeLibraryView: React.FC<ResumeLibraryViewProps> = ({
           ))}
         </div>
       )}
+
+      <ProfileTemplateModal
+        isOpen={isTemplateModalOpen}
+        onClose={() => setIsTemplateModalOpen(false)}
+      />
     </div>
   );
 };

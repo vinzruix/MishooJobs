@@ -337,4 +337,20 @@ describe("Frontend Component Tests", () => {
 
     expect(card).toHaveClass("border-slate-900", "ring-2", "ring-slate-900/10");
   });
+
+  it("renders standardized 'Ocultar' label and tooltip on hide button and invokes onDiscard", () => {
+    const handleDiscard = vi.fn();
+    render(
+      <VacancyCard
+        vacancy={sampleVacancy}
+        onInspect={vi.fn()}
+        onDiscard={handleDiscard}
+      />
+    );
+
+    const hideBtn = screen.getByRole("button", { name: "Ocultar" });
+    expect(hideBtn).toHaveAttribute("title", "Ocultar de futuros resultados");
+    fireEvent.click(hideBtn);
+    expect(handleDiscard).toHaveBeenCalledWith(sampleVacancy);
+  });
 });

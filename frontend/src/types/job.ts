@@ -192,10 +192,12 @@ export interface FilterToolbarProps {
   timeframeCounts?: Record<TimeframeId, number>;
   hideApplied: boolean;
   hiddenAppliedCount: number;
+  hiddenManualCount?: number;
   totalResultsCount: number;
   duplicatesMergedCount?: number;
   onFilterChange: (filters: FilterState) => void;
   onToggleHideApplied: () => void;
+  onOpenHiddenDrawer?: () => void;
   onResetFilters: () => void;
 }
 

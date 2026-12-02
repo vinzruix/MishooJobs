@@ -1,4 +1,4 @@
-import { Briefcase, Clock, RotateCcw, Eye, CheckCircle2 } from "lucide-react";
+import { Briefcase, Clock, RotateCcw, Eye, EyeOff, CheckCircle2 } from "lucide-react";
 import type { JobVacancy, SeniorityFilter, SortOrder, TimeframeId } from "../types/job";
 import type { ApplicationStatus } from "../types/application";
 import { VacancyCard } from "./VacancyCard";
@@ -18,8 +18,11 @@ export interface VacancyListProps {
   hideApplied?: boolean;
   hiddenCount?: number;
   totalUnignoredCount?: number;
+  hasRawVacancies?: boolean;
+  hiddenManualCount?: number;
   duplicatesMergedCount?: number;
   onToggleHideApplied?: () => void;
+  onOpenHiddenDrawer?: () => void;
   onSelect?: (vacancy: JobVacancy) => void;
   onInspect: (vacancy: JobVacancy) => void;
   onSave?: (vacancy: JobVacancy) => void;
@@ -45,8 +48,11 @@ export function VacancyList({
   hideApplied = false,
   hiddenCount = 0,
   totalUnignoredCount,
+  hasRawVacancies = false,
+  hiddenManualCount = 0,
   duplicatesMergedCount,
   onToggleHideApplied,
+  onOpenHiddenDrawer,
   onSelect,
   onInspect,
   onSave,
@@ -93,6 +99,36 @@ export function VacancyList({
       );
     }
 
+    if (hasRawVacancies && totalUnignoredCount === 0 && !isSeniorityFiltered && !isDateFiltered) {
+      return (
+        <div
+          data-testid="all-hidden-empty-state"
+          className="py-16 text-center flex flex-col items-center justify-center border border-dashed border-slate-300 bg-white rounded-2xl p-6"
+        >
+          <div className="w-12 h-12 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center mb-3">
+            <EyeOff className="w-6 h-6 text-slate-500" />
+          </div>
+          <p className="text-sm font-semibold text-slate-800">
+            Todas las vacantes de esta búsqueda están ocultas
+          </p>
+          <p className="text-xs text-slate-500 mt-1 max-w-md">
+            Ocultaste manualmente todas las vacantes coincidentes. Puedes revisarlas o restaurarlas sin perder tu búsqueda actual.
+          </p>
+          {hiddenManualCount > 0 && onOpenHiddenDrawer && (
+            <button
+              type="button"
+              data-testid="empty-state-open-hidden-btn"
+              onClick={onOpenHiddenDrawer}
+              className="mt-4 px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs active:scale-[0.98]"
+            >
+              <EyeOff className="w-3.5 h-3.5" />
+              <span>Ver ocultas ({hiddenManualCount})</span>
+            </button>
+          )}
+        </div>
+      );
+    }
+
     if (hideApplied && hiddenCount > 0 && (totalUnignoredCount === undefined || totalUnignoredCount > 0)) {
       return (
         <div className="py-16 text-center flex flex-col items-center justify-center border border-dashed border-emerald-200 bg-emerald-50/40 rounded-2xl p-6">
@@ -107,16 +143,29 @@ export function VacancyList({
             {hiddenCount === 1 ? "vacante coincidente" : "vacantes coincidentes"}. Puedes
             revisar tu progreso en la pestaña de Postulaciones o verlas nuevamente aquí.
           </p>
-          {onToggleHideApplied && (
-            <button
-              type="button"
-              onClick={onToggleHideApplied}
-              className="mt-4 px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-emerald-700 text-xs font-semibold border border-emerald-200 flex items-center gap-1.5 transition-colors shadow-xs"
-            >
-              <Eye className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Mostrar vacantes postuladas ({hiddenCount})</span>
-            </button>
-          )}
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            {onToggleHideApplied && (
+              <button
+                type="button"
+                onClick={onToggleHideApplied}
+                className="px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-emerald-700 text-xs font-semibold border border-emerald-200 flex items-center gap-1.5 transition-colors shadow-xs"
+              >
+                <Eye className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Mostrar vacantes postuladas ({hiddenCount})</span>
+              </button>
+            )}
+            {hiddenManualCount > 0 && onOpenHiddenDrawer && (
+              <button
+                type="button"
+                data-testid="empty-state-open-hidden-btn"
+                onClick={onOpenHiddenDrawer}
+                className="px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold border border-slate-200 flex items-center gap-1.5 transition-colors shadow-xs"
+              >
+                <EyeOff className="w-3.5 h-3.5 text-slate-500" />
+                <span>Ver ocultas ({hiddenManualCount})</span>
+              </button>
+            )}
+          </div>
         </div>
       );
     }
@@ -131,6 +180,17 @@ export function VacancyList({
           <p className="text-xs text-slate-500 mt-1 max-w-md">
             Prueba ajustando el nivel de experiencia o restableciendo los filtros en la barra superior.
           </p>
+          {hasRawVacancies && totalUnignoredCount === 0 && hiddenManualCount > 0 && onOpenHiddenDrawer && (
+            <button
+              type="button"
+              data-testid="empty-state-open-hidden-btn"
+              onClick={onOpenHiddenDrawer}
+              className="mt-4 px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
+            >
+              <EyeOff className="w-3.5 h-3.5" />
+              <span>Ver ocultas ({hiddenManualCount})</span>
+            </button>
+          )}
         </div>
       );
     }

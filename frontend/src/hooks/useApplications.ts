@@ -7,6 +7,51 @@ import {
 } from "../types/application";
 import type { JobVacancy } from "../types/job";
 
+const POST_APPLICATION_STATUSES = new Set<ApplicationStatus>([
+  "interviewing",
+  "rejected",
+  "offer",
+]);
+
+function buildApplicationRecord(
+  vacancy: JobVacancy,
+  status: ApplicationStatus,
+  notes: string,
+  fitScore: number | undefined,
+  existing: ApplicationRecord | undefined,
+  now: string
+): ApplicationRecord {
+  const directUrl = vacancy.external_links?.[0]?.direct_url || existing?.direct_url || "";
+  const resolvedFitScore = fitScore ?? vacancy.heuristic_fit_score ?? existing?.fit_score ?? undefined;
+
+  let appliedAt: string | null = null;
+  if (status === "applied") {
+    appliedAt = now;
+  } else if (POST_APPLICATION_STATUSES.has(status)) {
+    appliedAt = existing?.applied_at ?? null;
+  }
+
+  const hiddenAt =
+    status === "ignored"
+      ? existing?.status === "ignored" && existing.hidden_at
+        ? existing.hidden_at
+        : now
+      : null;
+
+  return {
+    vacancy_fingerprint: vacancy.fingerprint,
+    title: vacancy.title,
+    company_name: vacancy.company_name,
+    status,
+    direct_url: directUrl,
+    fit_score: resolvedFitScore,
+    notes,
+    applied_at: appliedAt,
+    hidden_at: hiddenAt,
+    updated_at: now,
+  };
+}
+
 export function useApplications() {
   const [applications, setApplications] = useState<ApplicationRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -42,6 +87,22 @@ export function useApplications() {
     return set;
   }, [applications]);
 
+  const hiddenApplications = useMemo(() => {
+    return applications
+      .filter((app) => app.status === "ignored")
+      .sort((a, b) => {
+        const aTime = new Date(a.hidden_at ?? a.updated_at).getTime();
+        const bTime = new Date(b.hidden_at ?? b.updated_at).getTime();
+        return bTime - aTime;
+      });
+  }, [applications]);
+
+  const hiddenManualCount = hiddenApplications.length;
+
+  const activeApplicationsCount = useMemo(() => {
+    return applications.filter((app) => app.status !== "ignored").length;
+  }, [applications]);
+
   const appliedFingerprintSet = useMemo(() => {
     const set = new Set<string>();
     for (const app of applications) {
@@ -53,34 +114,45 @@ export function useApplications() {
   }, [applications]);
 
   const setApplicationStatus = useCallback(
-    async (vacancy: JobVacancy, status: ApplicationStatus, notes: string = "") => {
+    async (
+      vacancy: JobVacancy,
+      status: ApplicationStatus,
+      notes: string = "",
+      fitScore?: number
+    ) => {
       const now = new Date().toISOString();
-      const directUrl = vacancy.external_links[0]?.direct_url || "";
-
-      const record: ApplicationRecord = {
-        vacancy_fingerprint: vacancy.fingerprint,
-        title: vacancy.title,
-        company_name: vacancy.company_name,
-        status,
-        direct_url: directUrl,
-        fit_score: vacancy.heuristic_fit_score || undefined,
-        notes,
-        applied_at: status === "applied" ? now : null,
-        updated_at: now,
-      };
 
       // Optimistic instant state update (<16ms)
       setApplications((prev) => {
         const existingIdx = prev.findIndex((a) => a.vacancy_fingerprint === vacancy.fingerprint);
+        const existing = existingIdx >= 0 ? prev[existingIdx] : undefined;
+        const optimisticRecord = buildApplicationRecord(
+          vacancy,
+          status,
+          notes,
+          fitScore,
+          existing,
+          now
+        );
         if (existingIdx >= 0) {
           const next = [...prev];
-          next[existingIdx] = record;
+          next[existingIdx] = optimisticRecord;
           return next;
         }
-        return [...prev, record];
+        return [...prev, optimisticRecord];
       });
 
-      await db.applications.put(record);
+      const persistedExisting = await db.applications.get(vacancy.fingerprint);
+      const persistedRecord = buildApplicationRecord(
+        vacancy,
+        status,
+        notes,
+        fitScore,
+        persistedExisting,
+        now
+      );
+
+      await db.applications.put(persistedRecord);
       await refreshApplications();
     },
     [refreshApplications]
@@ -101,6 +173,9 @@ export function useApplications() {
     applications,
     statusMap,
     ignoredSet,
+    hiddenApplications,
+    hiddenManualCount,
+    activeApplicationsCount,
     appliedFingerprintSet,
     isLoading,
     setApplicationStatus,
